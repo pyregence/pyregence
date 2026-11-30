@@ -9,11 +9,17 @@
   [{:keys [dsn environment release]}]
   (when (and (string? dsn) (not (str/blank? dsn)) (compare-and-set! initialized? false true))
     (try
-      ;; Never send user emails, IP addresses, or cookies to Sentry.
-      (js-invoke sentry "init" (clj->js (cond-> {"dsn"            dsn
-                                                 "environment"    (or environment "development")
-                                                 "sendDefaultPii" false}
-                                          release (assoc "release" release))))
+      ;; Never send user emails, IP addresses, cookies, query params, headers, bodies, or frame vars.
+      (js-invoke sentry "init"
+                 (clj->js (cond-> {"dsn"            dsn
+                                   "environment"    (or environment "development")
+                                   "dataCollection" {"userInfo"            false
+                                                     "cookies"             false
+                                                     "urlQueryParams"      false
+                                                     "httpHeaders"         false
+                                                     "httpBodies"          []
+                                                     "stackFrameVariables" false}}
+                            release (assoc "release" release))))
       (catch :default _ (reset! initialized? false)))))
 
 (defn report-exception!
