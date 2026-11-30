@@ -1,7 +1,9 @@
 (ns pyregence.sentry
   (:require [pyregence.utils   :refer [nil-on-error]]
             [triangulum.config :refer [get-config]])
-  (:import [io.sentry IScope ScopeCallback Sentry Sentry$OptionsConfiguration SentryOptions]))
+  (:import [io.sentry IScope KeyValueCollectionBehavior ScopeCallback Sentry
+            Sentry$OptionsConfiguration SentryOptions]
+           [java.util Collections]))
 
 (defonce ^:private initialized? (atom false))
 
@@ -39,15 +41,23 @@
                       (Sentry/init
                        (reify Sentry$OptionsConfiguration
                          (configure [_ options]
-                           (let [^SentryOptions opts options]
+                           (let [^SentryOptions opts options
+                                 off                 (KeyValueCollectionBehavior/off)
+                                 dc                  (.getDataCollection opts)]
                              (.setDsn opts ^String dsn)
                              (.setEnvironment opts ^String env)
                              (when rel (.setRelease opts ^String rel))
-                             ;; Never send user emails, IP addresses, cookies, or user IDs to Sentry.
-                             (.setSendDefaultPii opts false)
-                             (doto (.getDataCollection opts)
-                               (.forceDataCollection)
-                               (.setUserInfo Boolean/FALSE))
+                             ;; Never send user emails, IP addresses, cookies, query params, headers, bodies, or DB data.
+                             (doto dc
+                               (.setUserInfo Boolean/FALSE)
+                               (.setCookies off)
+                               (.setUrlQueryParams off)
+                               (.setHttpBodies (Collections/emptySet))
+                               (.setDatabaseQueryData Boolean/FALSE)
+                               (.setFilePaths Boolean/FALSE))
+                             (doto (.getHttpHeaders dc)
+                               (.setRequest off)
+                               (.setResponse off))
                              (.addInAppInclude opts "pyregence")
                              (.addInAppInclude opts "triangulum")))))
                       true))
