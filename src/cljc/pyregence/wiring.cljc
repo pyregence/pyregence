@@ -5,7 +5,8 @@
    `composition/` puts the arrow the wrong way round -- an archetype sits below
    composition and would have to import upward to reach it -- and leaves a
    reader two addresses for one decision."
-  #?@(:cljs [(:require [pyregence.archetypes.directory.over-the-wire :as arch.directory.over-the-wire]
+  #?@(:clj  [(:require [pyregence.archetypes.unit-normalizer.registry :as arch.unit-normalizer.registry])]
+      :cljs [(:require [pyregence.archetypes.directory.over-the-wire :as arch.directory.over-the-wire]
                        [pyregence.archetypes.session-activity.local-storage :as arch.session-activity.local-storage])
              (:require-macros [pyregence.wiring])]))
 
@@ -20,7 +21,10 @@
     "The directory answering for A-SESSION.")
 
   (-session-activity [wiring]
-    "The activity shared by every tab in this browser session."))
+    "The activity shared by every tab in this browser session.")
+
+  (-unit-normalizer [wiring]
+    "What turns a unit, as an agency spelled it, into the unit it means."))
 
 #?(:cljs
    ;; No fields: nothing is assembled here, so there is nothing to hold. Which
@@ -32,6 +36,12 @@
 
      (-session-activity [_]
        (arch.session-activity.local-storage/SessionActivity))))
+
+#?(:clj
+   (defrecord ServerWiring []
+     IWiring
+     (-unit-normalizer [_]
+       (arch.unit-normalizer.registry/UnitNormalizer))))
 
 (def ^:dynamic *wiring*
   "Nil outside a composition, deliberately: an archetype asked without one
