@@ -51,6 +51,7 @@
       "get_user_settings"  [{:settings (pr-str {:two-factor :totp})}]
       "get_user_with_totp" (when (= (first args) user-id)
                              [(assoc user-row :secret totp-secret)])
+      "spend_totp_step"    [{:spend_totp_step (= (first args) user-id)}]
       "use_backup_code"    [{:use_backup_code (and (= (first args) user-id)
                                                    (= (second args) backup-code))}]
       "verify_user_login"  (when (= (second args) password) [user-row])
@@ -268,7 +269,7 @@
       (is (= [[account :2fa]] @sent)))))
 
 (deftest the-code-window-runs-on-the-app-clock
-  (let [t (atom 0)]
+  (let [t (atom (System/currentTimeMillis))] ; codes are checked on this clock too
     (clock/install! (reify clock/IClock (now-ms [_] @t)))
     (try
       (let [marked #(:session (authentication/log-in {} account password))]

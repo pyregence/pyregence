@@ -17,15 +17,6 @@
                  :user user-email
                  :secret secret}))
 
-(defn validate-totp-code
-  "Validate a TOTP code against a secret.
-  Returns true if valid, false otherwise."
-  [secret code]
-  (try
-    (ot/is-valid-totp-token? (Long/parseLong code) secret)
-    (catch NumberFormatException _
-      false)))
-
 (def ^:private step-ms
   "How long each authenticator code lasts, as RFC 6238 and one-time default it."
   30000)

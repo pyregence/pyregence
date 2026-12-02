@@ -142,12 +142,20 @@
   [user-id]
   (#{:totp :email} (:two-factor (get-user-settings user-id))))
 
+(defn- spend-authenticator-code!
+  "Whether `code` is `user-id`'s authenticator code now and its time step was not spent yet. Spends
+   it, so the same code is refused everywhere for the rest of its 30 seconds."
+  [user-id secret code]
+  (if-let [step (totp/code-step secret code (clock/now))]
+    (sql-primitive (call-sql "spend_totp_step" user-id step))
+    false))
+
 (defn- second-factor-user
   "The user, when `code` holds up against whichever second factor they configured, else nil."
   [{:keys [user-id user-email]} code]
   (case (owed-second-factor user-id)
     :totp  (when-let [{:keys [secret] :as user} (first (call-sql "get_user_with_totp" user-id))]
-             (when (or (totp/validate-totp-code secret code)
+             (when (or (spend-authenticator-code! user-id secret code)
                        (sql-primitive (call-sql "use_backup_code" {:log? false} user-id code)))
                user))
     :email (first (call-sql "verify_user_2fa" {:log? false} user-email code))
@@ -660,7 +668,7 @@
         verified
         (data-response "TOTP is already verified" {:status 400})
 
-        (not (totp/validate-totp-code secret code))
+        (not (spend-authenticator-code! user-id secret code))
         (data-response "Invalid verification code" {:status 400})
 
         :else
@@ -747,7 +755,7 @@
         (not verified)
         (data-response "TOTP is not enabled for this account" {:status 400})
 
-        (not (or (totp/validate-totp-code secret code)
+        (not (or (spend-authenticator-code! user-id secret code)
                  (sql-primitive (call-sql "use_backup_code" {:log? false} user-id code))))
         (data-response "Invalid code" {:status 403})
 
@@ -848,7 +856,7 @@
         (not verified)
         (data-response "TOTP is not enabled for this account" {:status 400})
 
-        (not (or (totp/validate-totp-code secret code)
+        (not (or (spend-authenticator-code! user-id secret code)
                  (sql-primitive (call-sql "use_backup_code" {:log? false} user-id code))))
         (data-response "Invalid code" {:status 403})
 
