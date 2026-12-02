@@ -118,11 +118,11 @@
                                                      :auth-type #{:member :token}
                                                      :auth-action :block}
    [:post "/clj/update-users-roles"]                 {:handler (clj-handler authentication/update-users-roles)
-                                                     :auth-type #{:organization-admin :tier2-pro :token}
+                                                     :auth-type #{:organization-admin :small_utility :token}
                                                      :auth-action :block}
 
    [:post "/clj/update-users-status"]                {:handler (clj-handler authentication/update-users-status)
-                                                     :auth-type #{:organization-admin :tier2-pro :token}
+                                                     :auth-type #{:organization-admin :small_utility :token}
                                                      :auth-action :block}
 
    ;; -- Access Control
@@ -135,7 +135,7 @@
 
    ;; -- Organization Management
    [:post "/clj/add-org-users"]                      {:handler (clj-handler authentication/add-org-users)
-                                                     :auth-type #{:organization-admin :tier2-pro :token}
+                                                     :auth-type #{:organization-admin :small_utility :token}
                                                      :auth-action :block}
 
    [:post "/clj/get-all-organizations"]              {:handler (clj-handler authentication/get-all-organizations)
@@ -151,16 +151,16 @@
                                                        :auth-type #{:token :member}
                                                        :auth-action :block}
    [:post "/clj/get-org-member-users"]               {:handler (clj-handler authentication/get-org-member-users)
-                                                     :auth-type #{:organization-admin :tier2-pro :token}
+                                                     :auth-type #{:organization-admin :small_utility :token}
                                                      :auth-action :block}
    [:post "/clj/get-orgs-with-system-assets"]        {:handler     (clj-handler authentication/get-orgs-with-system-assets)
-                                                     :auth-type   #{:organization-member :tier2-pro :token}
+                                                     :auth-type   #{:organization-member :small_utility :token}
                                                      :auth-action :block}
    [:post "/clj/get-psps-organizations"]             {:handler (clj-handler authentication/get-psps-organizations)
                                                      :auth-type :token
                                                      :auth-action :block}
    [:post "/clj/update-org-info"]                    {:handler (clj-handler authentication/update-org-info)
-                                                     :auth-type #{:organization-admin :tier2-pro :token}
+                                                     :auth-type #{:organization-admin :small_utility :token}
                                                      :auth-action :block}
 
    ;; Cameras API
@@ -190,7 +190,7 @@
                                                      :auth-type :token
                                                      :auth-action :block}
    [:post "/clj/get-user-layers"]                    {:handler (clj-handler capabilities/get-user-layers)
-                                                     :auth-type #{:organization-member :tier2-pro :token}
+                                                     :auth-type #{:organization-member :small_utility :token}
                                                      :auth-action :block}
    [:get "/clj/remove-workspace"]                    {:handler (clj-handler capabilities/remove-workspace!)
                                                      :auth-type :token
