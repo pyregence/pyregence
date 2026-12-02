@@ -25,6 +25,9 @@
   (-session-activity [wiring]
     "The activity shared by every tab in this browser session.")
 
+  (-station-list-parser [wiring]
+    "What reads an agency's list of its stations into station listings.")
+
   (-observation-normalizer [wiring unit-normalizer]
     "What turns an observation, as an agency published it, into one PyreCast
      can take in, reading the units it was published in by UNIT-NORMALIZER.")
