@@ -70,8 +70,8 @@
 (def subscription-hierarchy
   (-> (make-hierarchy)
       (derive :enterprise           :mid_range_utility)
-      (derive :mid_range_utility    :small_range_utility)
-      (derive :small_range_utility  :community)))
+      (derive :mid_range_utility    :small_utility)
+      (derive :small_utility  :community)))
 
 (defn- sql->kw
   "Turns a SQL string like super_admin into :super-admin
