@@ -8,7 +8,7 @@
             [pyregence.match-drop                     :as match-drop]
             [pyregence.red-flag                       :as red-flag]
             [pyregence.session                        :as session]
-            [pyregence.weather-stations               :as weather-stations]
+            [pyregence.runtime.weather-stations       :as weather-stations]
             [pyregence.weather-stations.CA.xml-server :as ca-xml-server]))
 
 (def routes
@@ -169,6 +169,10 @@
                                                      :auth-action :block}
    ;; Weather Station API
    [:post "/clj/get-weather-stations"]               {:handler (clj-handler weather-stations/get-weather-stations)
+                                                     :auth-type   #{:member :token}
+                                                     :auth-action :block}
+
+   [:post "/clj/get-latest-observation"]             {:handler (clj-handler weather-stations/get-latest-observation)
                                                      :auth-type   #{:member :token}
                                                      :auth-action :block}
 

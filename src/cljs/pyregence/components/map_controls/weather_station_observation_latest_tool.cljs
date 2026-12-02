@@ -14,7 +14,7 @@
    [pyregence.utils.async-utils                    :as u-async]
    [pyregence.utils.time_utils                     :as u-time]
    [pyregence.weather-stations.observations        :as observations]
-   [pyregence.weather-stations.observations.CA     :as ca-observations]
+   [pyregence.weather-stations.panel               :as panel]
    [reagent.core                                   :as r]
    [clojure.edn                                    :as edn]))
 
@@ -91,10 +91,24 @@
      [:li "Station ID: "   id]
      [:li "Station name: " name]]]])
 
+(defn- service-unavailable
+  [{:keys [name id]}]
+  [:div {:data-observation-status "service-unavailable"}
+   [:div {:style {:display         "flex"
+                  :flex-direction  "column"
+                  :justify-content "flex-start"
+                  :width           "100%"
+                  :padding-top     "1rem"
+                  :padding-left    "1rem"}}
+    [:p "The weather service is unavailable right now. Please try again later."]
+    [:ul {:style {:padding-inline-start "1rem"}}
+     [:li "Station ID: "   id]
+     [:li "Station name: " name]]]])
+
 ;;TODO this could share styles with the `not-found` component
 ;;TODO instead of or the "OR" arguments here we should have this function take in the US or CA data and generalize the parameters.
 (defn- info [{:keys [station observations]} reset-view zoom-weather-station]
-  [:div
+  [:div {:data-observation-status "observed"}
    [:p {:style {:font-size     "1.1rem"
                 :font-weight   "bold"
                 :margin-bottom "0.3rem"
@@ -183,31 +197,14 @@
                                       (go
                                         (when-let [new-weather-station (js->clj (aget features "properties")  :keywordize-keys true)]
                                           (reset! weather-station new-weather-station)
-                                          (let [{:keys [network stn_id]} new-weather-station
-                                                {:keys [numberReturned] :as response}
-                                                (-> new-weather-station
-                                                    observations/weather-station-response->observation-url
-                                                    fetch!
-                                                    <!)]
+                                          (let [{:keys [body status]}
+                                                (<! (u-async/call-clj-async! "get-latest-observation" new-weather-station))
+                                                sent (when (= 200 status) (edn/read-string body))]
                                             (reset! latest-observation
-                                                    (if (and (zero? numberReturned) (or network stn_id))
-                                                      (let [{:keys [name_en msc_id]} new-weather-station
-                                                            {:keys [body status]}
-                                                            (<! (u-async/call-clj-async! "get-observations-from-ca-xml-server" new-weather-station))]
-                                                        (if (not= 200 status)
-                                                          :error
-                                                          (let [all-observations (some-> body edn/read-string)
-                                                                observations
-                                                                (some->
-                                                                 all-observations
-                                                                 ca-observations/xml-properties->display-name->value-with-uom)]
-                                                            {:station
-                                                             {:name name_en
-                                                              :id   msc_id
-                                                              :timestamp (-> all-observations :date_tm :value)}
-                                                             :observations observations})))
-                                                      (or (some-> response observations/response->observations)
-                                                          :error)))))))
+                                                    (case (:observation-status sent)
+                                                      "observed"            (panel/as-shown new-weather-station sent)
+                                                      "service-unavailable" :service-unavailable
+                                                      :error))))))
                ;; TODO, this form is sloppy.  Maybe return some value to store or convert to form 3 component.
                _                    (take! (mb/create-weather-station-layer! "weather-stations")
                                            #(mb/add-feature-highlight!
@@ -228,6 +225,9 @@
                                              @latest-observation
                                              reset-view
                                              zoom-weather-station]
+
+                                            (= @latest-observation :service-unavailable)
+                                            [service-unavailable (observations/weather-station->cmpt-info @weather-station)]
 
                                             (= @latest-observation :error)
                                             [not-found (observations/weather-station->cmpt-info @weather-station)]
