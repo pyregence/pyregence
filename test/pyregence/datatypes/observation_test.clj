@@ -1,5 +1,6 @@
 (ns pyregence.datatypes.observation-test
   (:require [clojure.test                    :refer [deftest is]]
+            [pyregence.datatypes.moment      :as moment]
             [pyregence.datatypes.observation :as observation]
             [pyregence.datatypes.quantity    :as quantity]
             [pyregence.datatypes.unit        :as unit]))
@@ -23,14 +24,14 @@
   (is (observation/observed-within?
        (observation/->observation "2026-11-06T16:00:00Z"
                                   {:air-temperature (quantity/->quantity 15.1 unit/degrees-celsius)})
-       (.toEpochMilli (java.time.Instant/parse "2026-11-06T17:00:00Z"))
+       (moment/from-iso-8601 "2026-11-06T17:00:00Z")
        (* 2 60 60 1000))))
 
 (deftest an-observation-made-three-days-ago-was-not-observed-within-two-hours
   (is (not (observation/observed-within?
             (observation/->observation "2026-11-03T17:00:00Z"
                                        {:air-temperature (quantity/->quantity 9.0 unit/degrees-celsius)})
-            (.toEpochMilli (java.time.Instant/parse "2026-11-06T17:00:00Z"))
+            (moment/from-iso-8601 "2026-11-06T17:00:00Z")
             (* 2 60 60 1000)))))
 
 (deftest an-observation-says-when-it-was-observed

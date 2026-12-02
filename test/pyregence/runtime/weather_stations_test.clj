@@ -9,6 +9,7 @@
             [pyregence.archetypes.station-catalogue           :as arch.station-catalogue]
             [pyregence.archetypes.station-catalogue.in-memory :as arch.station-catalogue.in-memory]
             [pyregence.datatypes.agency                       :as agency]
+            [pyregence.datatypes.moment                       :as moment]
             [pyregence.datatypes.observation                  :as observation]
             [pyregence.datatypes.quantity                     :as quantity]
             [pyregence.datatypes.source-type                  :as source-type]
@@ -93,7 +94,7 @@
       (is (= from-the-station-file
              (source/retrieve! (weather-stations/station-sources source-registry
                                                                  mechanic-settlement
-                                                                 (.toEpochMilli (java.time.Instant/parse "2026-11-06T17:00:00Z")))
+                                                                 (moment/from-iso-8601 "2026-11-06T17:00:00Z"))
                                mechanic-settlement))))))
 
 (deftest a-canadian-station-whose-realtime-observation-is-days-old-is-observed-through-its-station-file
@@ -120,7 +121,7 @@
       (is (= from-the-station-file
              (source/retrieve! (weather-stations/station-sources source-registry
                                                                  shearwater
-                                                                 (.toEpochMilli (java.time.Instant/parse "2026-11-06T17:00:00Z")))
+                                                                 (moment/from-iso-8601 "2026-11-06T17:00:00Z"))
                                shearwater))))))
 
 (deftest a-us-station-is-observed-through-the-national-weather-service
@@ -141,7 +142,7 @@
       (is (= from-the-nws
              (source/retrieve! (weather-stations/station-sources source-registry
                                                                  sacramento-executive
-                                                                 (.toEpochMilli (java.time.Instant/parse "2026-11-06T17:00:00Z")))
+                                                                 (moment/from-iso-8601 "2026-11-06T17:00:00Z"))
                                sacramento-executive))))))
 
 (deftest a-station-observation-is-sent-to-the-page-with-when-and-what-it-observed

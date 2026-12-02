@@ -6,6 +6,7 @@
             [pyregence.archetypes.source-registry           :as arch.source-registry]
             [pyregence.archetypes.source-registry.in-memory :as arch.source-registry.in-memory]
             [pyregence.datatypes.agency                     :as agency]
+            [pyregence.datatypes.moment                     :as moment]
             [pyregence.datatypes.observation                :as observation]
             [pyregence.datatypes.quantity                   :as quantity]
             [pyregence.datatypes.source-type                :as source-type]
@@ -125,7 +126,7 @@
                                (source-registry/register! source-type/swob-ml current-source))
         source-group       (-> (source-registry/get-source-group registry)
                                (source-group/with-source-type source-type/swob-realtime
-                                 (strategy/once-if-current-at (.toEpochMilli (java.time.Instant/parse "2026-11-06T17:00:00Z"))
+                                 (strategy/once-if-current-at (moment/from-iso-8601 "2026-11-06T17:00:00Z")
                                                               (* 2 60 60 1000)))
                                (source-group/with-source-type source-type/swob-ml strategy/once))
         shearwater         (station/->station agency/environment-canada "8205090")]
