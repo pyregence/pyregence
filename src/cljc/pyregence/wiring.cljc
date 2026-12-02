@@ -31,6 +31,9 @@
   (-unit-normalizer [wiring]
     "What turns a unit, as an agency spelled it, into the unit it means.")
 
+  (-partner-networks [wiring]
+    "Which of ECCC's partner networks publishes each partner station's files.")
+
   (-source [wiring uri timeout-ms observation-normalizer]
     "Where an agency publishes what its stations report, reached at URI and
      waited on for no longer than TIMEOUT-MS, its observations read by
