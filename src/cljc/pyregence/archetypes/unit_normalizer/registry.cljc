@@ -10,18 +10,22 @@
   (atom []))
 
 (defn- register-vocabulary!
-  "From now on, read each spelling in VOCABULARY as the unit it maps to."
-  [vocabulary]
+  "From now on, read each spelling in VOCABULARY as the unit it maps to,
+   VOCABULARY being a map of each String spelling to a unit
+   (pyregence.datatypes.unit), e.g. {\"°C\" unit/degrees-celsius}."
+  [^clojure.lang.IPersistentMap vocabulary]
   (swap! vocabularies conj vocabulary))
 
 (defn- registered?
-  "Whether some registered vocabulary reads SPELLED."
-  [spelled]
+  "Whether some registered vocabulary reads SPELLED, a String, a unit as an
+   agency spelled it, e.g. \"°C\" or \"wmoUnit:degC\"."
+  [^String spelled]
   (boolean (some (fn [vocabulary] (contains? vocabulary spelled)) @vocabularies)))
 
 (defn- registered-unit
-  "The unit the first vocabulary that reads SPELLED maps it to."
-  [spelled]
+  "The unit the first vocabulary that reads SPELLED, a String, a unit as an
+   agency spelled it, e.g. \"°C\" or \"wmoUnit:degC\", maps it to."
+  [^String spelled]
   (some (fn [vocabulary] (get vocabulary spelled)) @vocabularies))
 
 ;; Environment Canada's SWOB, as SWOB-ML and api.weather.gc.ca spell units.

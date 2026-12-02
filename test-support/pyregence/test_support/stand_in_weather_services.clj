@@ -44,17 +44,25 @@
    "8205090"     :shearwater
    "KSAC"        :sacramento-executive})
 
-(defn- provider-of [station]
+(defn- provider-of
+  "The word scenarios use for the provider running STATION, a station
+   (pyregence.datatypes.station): :eccc or :nws."
+  [station]
   (providers (station/agency station)))
 
 (defn- down?
-  "Whether a scenario took down the provider running STATION."
-  [arrangement station]
+  "Whether a scenario took down the provider running STATION, a station
+   (pyregence.datatypes.station), as ARRANGEMENT says. ARRANGEMENT is the atom
+   `shared-arrangement` makes."
+  [^clojure.lang.Atom arrangement station]
   (= :down (get @arrangement (provider-of station))))
 
 (defn- arranged-for
-  "What a scenario arranged for STATION's realtime observation, if anything."
-  [arrangement station]
+  "What a scenario arranged, in ARRANGEMENT, for STATION's realtime
+   observation, if anything. STATION is a station
+   (pyregence.datatypes.station). ARRANGEMENT is the atom `shared-arrangement`
+   makes."
+  [^clojure.lang.Atom arrangement station]
   (get @arrangement [(provider-of station) (scenario-stations (station/id station))]))
 
 (def ^:private captured-replies
@@ -65,8 +73,11 @@
 
 (defn captured-readings
   "Called once, at startup, by `pyregence.test-support.acceptance-main`: the
-   readings of each agency's captured reply, read by OBSERVATION-NORMALIZER as
-   a live source would read them."
+   readings of each agency's captured reply, read by OBSERVATION-NORMALIZER, an
+   IObservationNormalizer, as a live source would read them. Answers with a map
+   from each agency (pyregence.datatypes.agency) to its readings, each a
+   quantity (pyregence.datatypes.quantity) under the reading it is, such as
+   :air-temperature."
   [observation-normalizer]
   (update-vals captured-replies
                (fn [captured-reply]
@@ -76,16 +87,21 @@
 
 (defn- observation-at
   "The readings captured from STATION's agency, as observed at AT-MS, a long
-   count of milliseconds since the epoch."
-  [captured station ^long at-ms]
+   count of milliseconds since the epoch. STATION is a station
+   (pyregence.datatypes.station); CAPTURED maps each agency
+   (pyregence.datatypes.agency) to its captured readings, as
+   `captured-readings` answers."
+  [^clojure.lang.IPersistentMap captured station ^long at-ms]
   (observation/->observation (moment/iso-8601 (moment/->moment at-ms))
                              (get captured (station/agency station))))
 
 (defn- realtime-observation
-  "What the realtime service reports for STATION: nothing while its provider
-   is down or a scenario says it has none, the observation it stopped at if a
-   scenario says it stopped updating, and otherwise one observed now."
-  [arrangement captured station]
+  "What the realtime service reports for STATION: nothing while its provider is
+   down or a scenario says it has none, the observation it stopped at if a
+   scenario says it stopped updating, and otherwise one observed now. STATION
+   is a station (pyregence.datatypes.station). ARRANGEMENT is the atom
+   `shared-arrangement` makes. CAPTURED is what `captured-readings` answers."
+  [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured station]
   (let [arranged (arranged-for arrangement station)]
     (cond
       (down? arrangement station)       observation/unavailable
@@ -96,9 +112,11 @@
       :else                             (observation-at captured station (clock/now)))))
 
 (defn- station-file-observation
-  "What the station file reports for STATION: nothing while its provider is
-   down, and otherwise one observed now."
-  [arrangement captured station]
+  "What the station file reports for STATION, a station
+   (pyregence.datatypes.station): nothing while its provider is down, and
+   otherwise one observed now. ARRANGEMENT is the atom `shared-arrangement`
+   makes. CAPTURED is what `captured-readings` answers."
+  [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured station]
   (if (down? arrangement station)
     observation/unavailable
     (observation-at captured station (clock/now))))
@@ -106,30 +124,38 @@
 ;; ARRANGEMENT is what scenarios arranged, shared by both stand-ins and keyed
 ;; by [provider station]: :no-observation, or [:stopped-updating at-ms]; and by
 ;; provider alone: :down. CAPTURED is each agency's captured readings.
-(defrecord StandInRealtimeSource [arrangement captured]
+(defrecord StandInRealtimeSource [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured]
   source/ISource
   (retrieve! [_ station]
     (realtime-observation arrangement captured station)))
 
-(defrecord StandInStationFileSource [arrangement captured]
+(defrecord StandInStationFileSource [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured]
   source/ISource
   (retrieve! [_ station]
     (station-file-observation arrangement captured station)))
 
 (defn shared-arrangement
   "Called once, at startup, by `pyregence.test-support.acceptance-main`, and
-   handed to both stand-ins."
+   handed to both stand-ins: an atom of what scenarios arranged, empty while
+   every station is current. Keyed by [provider station], such as
+   [:eccc :mechanic-settlement], it holds :no-observation or
+   [:stopped-updating at-ms], at-ms a long count of milliseconds since the
+   epoch; keyed by a provider alone, such as :nws, it holds :down."
   []
   (atom {}))
 
 (defn realtime-source
-  "Called once, at startup, by `pyregence.test-support.acceptance-main`."
-  [arrangement captured]
+  "Called once, at startup, by `pyregence.test-support.acceptance-main`.
+   ARRANGEMENT is the atom `shared-arrangement` makes. CAPTURED is what
+   `captured-readings` answers."
+  [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured]
   (->StandInRealtimeSource arrangement captured))
 
 (defn station-file-source
-  "Called once, at startup, by `pyregence.test-support.acceptance-main`."
-  [arrangement captured]
+  "Called once, at startup, by `pyregence.test-support.acceptance-main`.
+   ARRANGEMENT is the atom `shared-arrangement` makes. CAPTURED is what
+   `captured-readings` answers."
+  [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured]
   (->StandInStationFileSource arrangement captured))
 
 (defn- installed
@@ -155,21 +181,31 @@
     (throw (ex-info "This process was not launched with stand-in weather services" {}))))
 
 (defn has-no-realtime-observation-for!
-  "PROVIDER's realtime service answers with no observation for STATION."
-  [provider station]
+  "PROVIDER's realtime service answers with no observation for STATION.
+   PROVIDER is the keyword the scenarios name it by: :eccc for ECCC, :nws for
+   the National Weather Service. STATION is the keyword the scenarios name it
+   by: :mechanic-settlement (ECCC's \"8102848\"), :five-mile (\"BC_WMB_1029\"),
+   :shearwater (\"8205090\") or :sacramento-executive (the NWS's \"KSAC\")."
+  [^clojure.lang.Keyword provider ^clojure.lang.Keyword station]
   (arrange! assoc [provider station] :no-observation)
   nil)
 
 (defn stopped-updating-the-realtime-observation-for!
   "PROVIDER's realtime service keeps answering for STATION with the observation
-   made at AT-MS, epoch ms."
-  [provider station at-ms]
+   made at AT-MS, epoch ms. PROVIDER is the keyword the scenarios name it by:
+   :eccc for ECCC, :nws for the National Weather Service. STATION is the
+   keyword the scenarios name it by: :mechanic-settlement (ECCC's \"8102848\"),
+   :five-mile (\"BC_WMB_1029\"), :shearwater (\"8205090\") or
+   :sacramento-executive (the NWS's \"KSAC\")."
+  [^clojure.lang.Keyword provider ^clojure.lang.Keyword station ^long at-ms]
   (arrange! assoc [provider station] [:stopped-updating at-ms])
   nil)
 
 (defn is-down!
-  "Every service PROVIDER publishes through fails, for every station."
-  [provider]
+  "Every service PROVIDER publishes through fails, for every station. PROVIDER
+   is the keyword the scenarios name it by: :eccc for ECCC, :nws for the
+   National Weather Service."
+  [^clojure.lang.Keyword provider]
   (arrange! assoc provider :down)
   nil)
 

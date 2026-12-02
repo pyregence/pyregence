@@ -7,7 +7,7 @@
 
 (defrecord ^{:doc "One attempt, accepting only an observation made no more than
                    MAX-AGE-MS, a long count of milliseconds, before NOW, a
-                   moment."}
+                   moment (pyregence.datatypes.moment)."}
   OnceIfCurrent [now ^long max-age-ms])
 
 (def once
@@ -16,15 +16,22 @@
 
 (defn once-if-current-at
   "One attempt, accepting only an observation made no more than MAX-AGE-MS, a
-   long count of milliseconds, before NOW, a moment."
+   long count of milliseconds, before NOW, a moment
+   (pyregence.datatypes.moment)."
   [now ^long max-age-ms]
   (->OnceIfCurrent now max-age-ms))
 
-(defn- current? [{:keys [now max-age-ms]} an-observation]
+(defn- current?
+  "Whether AN-OBSERVATION, an observation (pyregence.datatypes.observation),
+   was made within the MAX-AGE-MS before the NOW of the once-if-current
+   strategy given first."
+  [{:keys [now max-age-ms]} an-observation]
   (observation/observed-within? an-observation now max-age-ms))
 
 (defn accepts?
-  "Whether STRATEGY takes AN-OBSERVATION as the source's answer."
+  "Whether STRATEGY, a strategy (pyregence.datatypes.strategy), takes
+   AN-OBSERVATION, an observation (pyregence.datatypes.observation) or the
+   stand-in for one, as the source's answer."
   [strategy an-observation]
   (and (observation/observed? an-observation)
        (or (instance? Once strategy)

@@ -3,7 +3,8 @@
 
 (defprotocol IStationCatalogue
   (get-stations! [station-catalogue]
-    "Every station PyreCast puts on its map, each as a station listing.")
+    "Every station PyreCast puts on its map, each as a station listing
+     (pyregence.datatypes.station-listing).")
   (refresh-stations! [station-catalogue]
     "Read again every station the agencies list, for `get-stations!` to
      answer with from now on."))

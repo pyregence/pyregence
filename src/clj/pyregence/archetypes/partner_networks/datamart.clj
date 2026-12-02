@@ -24,19 +24,28 @@
     (format "%04d%02d%02d" (moment/utc-year today) (moment/utc-month today) (moment/utc-day today))))
 
 (defn- partners-url
-  "Where the Datamart at URI lists DAY's partner networks."
-  [uri day]
+  "Where the Datamart at URI lists DAY's partner networks. URI is the
+   Datamart's base URI with no trailing slash, e.g.
+   \"https://dd.weather.gc.ca\"; DAY is the UTC date as yyyyMMdd, e.g.
+   \"20261130\"."
+  [^String uri ^String day]
   (str uri "/" day "/WXO-DD/observations/swob-ml/partners/"))
 
 (defn- network-url
-  "Where the Datamart at URI lists the stations NETWORK filed on DAY."
-  [uri day network]
+  "Where the Datamart at URI lists the stations NETWORK filed on DAY. URI is
+   the Datamart's base URI with no trailing slash, e.g.
+   \"https://dd.weather.gc.ca\"; DAY is the UTC date as yyyyMMdd, e.g.
+   \"20261130\"; NETWORK is a Datamart partner-network directory name, e.g.
+   \"bc-forestry\"."
+  [^String uri ^String day ^String network]
   (str (partners-url uri day) network "/" day "/"))
 
 (defn- listing-request
   "How the directory listing at URL is asked for, the connection and its
-   answer each waited on for no longer than TIMEOUT-MS."
-  [timeout-ms url]
+   answer each waited on for no longer than TIMEOUT-MS. URL is a Datamart
+   directory's full URL, ending in a slash, e.g.
+   \"https://dd.weather.gc.ca/20261130/WXO-DD/observations/swob-ml/partners/\"."
+  [^long timeout-ms ^String url]
   {:method             :get
    :url                url
    :headers            {"User-Agent" asked-by}
@@ -49,14 +58,17 @@
   ::no-listing)
 
 (defn- served?
-  "Whether RESPONSE serves the listing asked for."
-  [response]
+  "Whether RESPONSE, a clj-http response, serves the listing asked for: read
+   here, :status, the HTTP status code, 200 when served."
+  [^clojure.lang.IPersistentMap response]
   (= 200 (:status response)))
 
 (defn- listing-at!
   "The directory listing at URL, or no listing when the Datamart cannot be
-   reached or does not serve it."
-  [timeout-ms url]
+   reached or does not serve it. URL is a Datamart directory's full URL,
+   ending in a slash, e.g.
+   \"https://dd.weather.gc.ca/20261130/WXO-DD/observations/swob-ml/partners/\"."
+  [^long timeout-ms ^String url]
   (try
     (let [response (client/request (listing-request timeout-ms url))]
       (if (served? response)
@@ -66,25 +78,34 @@
       no-listing)))
 
 (defn- directories-in
-  "The directories LISTING names, as the Datamart's HTML index links them."
-  [listing]
+  "The directories LISTING names, as the Datamart's HTML index links them.
+   LISTING is the index page's HTML, each subdirectory an anchor whose href
+   is its name and a slash, e.g. <a href=\"bc-forestry/\">bc-forestry/</a>."
+  [^String listing]
   (->> (re-seq #"href=\"([^\"/]+)/\"" listing)
        (map second)
        distinct))
 
 (defn- station-directories!
   "The station directories NETWORK filed on DAY, none when its listing cannot
-   be read."
-  [uri timeout-ms day network]
+   be read. URI is the Datamart's base URI with no trailing slash, e.g.
+   \"https://dd.weather.gc.ca\"; DAY is the UTC date as yyyyMMdd, e.g.
+   \"20261130\"; NETWORK is a Datamart partner-network directory name, e.g.
+   \"bc-forestry\"."
+  [^String uri ^long timeout-ms ^String day ^String network]
   (let [listing (listing-at! timeout-ms (network-url uri day network))]
     (if (= no-listing listing)
       []
       (directories-in listing))))
 
 (defn- networks-by-station-directory
-  "For each of NETWORKS, its station directories on DAY, as the networks that
-   hold each directory."
-  [uri timeout-ms day networks]
+  "For each of NETWORKS, a sequence of network names, its station directories
+   on DAY, as the networks that hold each directory: e.g.
+   {\"1029\" #{\"bc-forestry\"}}. URI is the Datamart's base URI with no
+   trailing slash, e.g. \"https://dd.weather.gc.ca\"; DAY is the UTC date as
+   yyyyMMdd, e.g. \"20261130\"; each network is a Datamart partner-network
+   directory name, e.g. (\"ab-firewx\" \"bc-forestry\")."
+  [^String uri ^long timeout-ms ^String day ^clojure.lang.Sequential networks]
   (->> networks
        (mapcat (fn [network]
                  (map (fn [station-directory] [station-directory network])
@@ -93,8 +114,8 @@
                  (update learned station-directory (fnil conj #{}) network))
                {})))
 
-(defrecord ^{:doc "Partner networks read from the Datamart at URI, each request waited on for no longer than TIMEOUT-MS, the day read from CLOCK, holding what it last learned in LEARNED, an atom."}
-  DatamartPartnerNetworks [uri timeout-ms clock learned]
+(defrecord ^{:doc "Partner networks read from the Datamart at URI, each request waited on for no longer than TIMEOUT-MS, the day read from CLOCK, a pyregence.clock/IClock, holding what it last learned in LEARNED, an atom. URI is the Datamart's base URI with no trailing slash, e.g. \"https://dd.weather.gc.ca\". LEARNED holds a map from each station directory, a partner station's IATA id lower-cased, to the set of partner-network directory names that hold it, e.g. {\"1029\" #{\"bc-forestry\"}}; {} before the first refresh."}
+  DatamartPartnerNetworks [^String uri ^long timeout-ms clock ^clojure.lang.Atom learned]
   partner-networks/IPartnerNetworks
   (networks-of [_ station-directory]
     (get @learned station-directory #{}))
@@ -108,6 +129,8 @@
     nil))
 
 (defn PartnerNetworks
-  "Named for the concept, as every realization's one exported constructor is."
-  [uri timeout-ms clock]
+  "Named for the concept, as every realization's one exported constructor is.
+   CLOCK is a pyregence.clock/IClock. URI is the Datamart's base URI with no
+   trailing slash, e.g. \"https://dd.weather.gc.ca\"."
+  [^String uri ^long timeout-ms clock]
   (->DatamartPartnerNetworks uri timeout-ms clock (atom {})))

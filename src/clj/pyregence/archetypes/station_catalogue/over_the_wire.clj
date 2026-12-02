@@ -8,9 +8,14 @@
   (:import [java.io IOException]))
 
 (defn- page-request
-  "How the page of STATION-LIST at URL is asked for, the connection and its
-   answer each waited on for no longer than TIMEOUT-MS."
-  [station-list timeout-ms url]
+  "How the page of STATION-LIST, a station list
+   (pyregence.datatypes.station-list), at URL is asked for, the connection and
+   its answer each waited on for no longer than TIMEOUT-MS. URL is where the
+   page is: the station list's first page, or the next page its parser names,
+   such as
+   \"https://api.weather.gc.ca/collections/swob-stations/items?f=json&lang=en&limit=5000\"
+   or \"https://api.weather.gov/stations?cursor=<opaque token>\"."
+  [station-list ^long timeout-ms ^String url]
   {:method             :get
    :url                url
    :headers            (station-list/headers station-list)
@@ -23,14 +28,19 @@
   ::no-page)
 
 (defn- served?
-  "Whether RESPONSE serves the page asked for."
-  [response]
+  "Whether RESPONSE serves the page asked for. RESPONSE is the map clj-http
+   answers with, whose :status is the HTTP status code, such as 200."
+  [^clojure.lang.IPersistentMap response]
   (= 200 (:status response)))
 
 (defn- page-at!
-  "The page of STATION-LIST at URL, as its agency sends it, or no page when
-   the agency cannot be reached or does not serve it."
-  [station-list timeout-ms url]
+  "The page of STATION-LIST, a station list (pyregence.datatypes.station-list),
+   at URL, as its agency sends it, or no page when the agency cannot be reached
+   or does not serve it. URL is where the page is: the station list's first
+   page, or the next page its parser names, such as
+   \"https://api.weather.gc.ca/collections/swob-stations/items?f=json&lang=en&limit=5000\"
+   or \"https://api.weather.gov/stations?cursor=<opaque token>\"."
+  [station-list ^long timeout-ms ^String url]
   (try
     (let [response (client/request (page-request station-list timeout-ms url))]
       (if (served? response)
@@ -45,9 +55,10 @@
   ::not-listed)
 
 (defn- listings-in!
-  "Every station STATION-LIST lists, page after page, or not listed when its
-   agency did not send every page."
-  [station-list timeout-ms]
+  "Every station STATION-LIST, a station list
+   (pyregence.datatypes.station-list), lists, page after page, or not listed
+   when its agency did not send every page."
+  [station-list ^long timeout-ms]
   (let [parser (station-list/station-list-parser station-list)]
     (loop [url      (station-list/first-page station-list)
            listings []]
@@ -60,16 +71,18 @@
               listed)))))))
 
 (defn- listed-again
-  "Every station STATION-LIST lists now, or those HELD for it when its agency
-   cannot list them."
-  [held station-list timeout-ms]
+  "Every station STATION-LIST, a station list
+   (pyregence.datatypes.station-list), lists now, or those HELD for it when its
+   agency cannot list them. HELD maps each station list to the station
+   listings (pyregence.datatypes.station-listing) last read of it."
+  [^clojure.lang.IPersistentMap held station-list ^long timeout-ms]
   (let [listed (listings-in! station-list timeout-ms)]
     (if (= not-listed listed)
       (get held station-list [])
       listed)))
 
-(defrecord ^{:doc "A station catalogue reading STATION-LISTS over the wire, each request waited on for no longer than TIMEOUT-MS, holding in LISTINGS, an atom, what it last read of each."}
-  OverTheWireStationCatalogue [station-lists timeout-ms listings]
+(defrecord ^{:doc "A station catalogue reading STATION-LISTS, a vector of station lists (pyregence.datatypes.station-list), over the wire, each request waited on for no longer than TIMEOUT-MS, holding in LISTINGS, an atom of a map from each station list to the station listings (pyregence.datatypes.station-listing), what it last read of each."}
+  OverTheWireStationCatalogue [^clojure.lang.IPersistentVector station-lists ^long timeout-ms ^clojure.lang.Atom listings]
   station-catalogue/IStationCatalogue
   (get-stations! [_]
     (let [held @listings]
@@ -83,6 +96,7 @@
     nil))
 
 (defn StationCatalogue
-  "Named for the concept, as every realization's one exported constructor is."
-  [station-lists timeout-ms]
+  "Named for the concept, as every realization's one exported constructor is.
+   STATION-LISTS is a vector of station lists (pyregence.datatypes.station-list)."
+  [^clojure.lang.IPersistentVector station-lists ^long timeout-ms]
   (->OverTheWireStationCatalogue station-lists timeout-ms (atom {})))

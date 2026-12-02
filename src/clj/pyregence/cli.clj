@@ -39,8 +39,14 @@
    :request-timeout-ms 10000})
 
 (defn- station-lists
-  "Every agency's station list, as PyreCast asks for it from WEATHER-SERVICES.
-   The NWS names a station's provider only when asked to by Feature-Flags."
+  "Every agency's station list (pyregence.datatypes.station-list), as PyreCast
+   asks for it from WEATHER-SERVICES. The NWS names a station's provider only
+   when asked to by Feature-Flags. WEATHER-SERVICES has the shape of
+   `published-weather-services`: :eccc-api-uri, ECCC's API root, such as
+   \"https://api.weather.gc.ca\"; :eccc-datamart-uri, ECCC's Datamart root,
+   such as \"https://dd.weather.gc.ca\"; :nws-api-uri, the NWS's API root, such
+   as \"https://api.weather.gov\"; and :request-timeout-ms, a whole number of
+   milliseconds, such as 10000."
   [{:keys [eccc-api-uri nws-api-uri]}]
   [(station-list/->station-list (str eccc-api-uri "/collections/swob-stations/items?f=json&lang=en&limit=5000")
                                 (arch.station-list-parser.environment-canada/StationListParser)
@@ -55,9 +61,15 @@
                                  "Feature-Flags" "obs_station_provider"})])
 
 (defn weather-station-world
-  "Everything the weather stations reach in production, from where each
-   agency publishes in WEATHER-SERVICES, the hour read from CLOCK. Called
-   inside the server wiring, since the normalizers are built through it."
+  "Everything the weather stations reach in production, from where each agency
+   publishes in WEATHER-SERVICES, the hour read from CLOCK, a
+   pyregence.clock/IClock. Called inside the server wiring, since the
+   normalizers are built through it. WEATHER-SERVICES has the shape of
+   `published-weather-services`: :eccc-api-uri, ECCC's API root, such as
+   \"https://api.weather.gc.ca\"; :eccc-datamart-uri, ECCC's Datamart root,
+   such as \"https://dd.weather.gc.ca\"; :nws-api-uri, the NWS's API root, such
+   as \"https://api.weather.gov\"; and :request-timeout-ms, a whole number of
+   milliseconds, such as 10000."
   [{:keys [eccc-api-uri eccc-datamart-uri nws-api-uri request-timeout-ms] :as weather-services} clock]
   (let [observation-normalizer (=>ObservationNormalizer (=>UnitNormalizer))
         partner-networks       (arch.partner-networks.datamart/PartnerNetworks eccc-datamart-uri request-timeout-ms clock)]

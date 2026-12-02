@@ -26,28 +26,39 @@
     "The activity shared by every tab in this browser session.")
 
   (-station-catalogue [wiring]
-    "The weather stations PyreCast puts on its map.")
+    "The weather stations PyreCast puts on its map. Answers with an
+     IStationCatalogue (pyregence.api.station-catalogue).")
 
   (-station-list-parser [wiring]
-    "What reads an agency's list of its stations into station listings.")
+    "What reads an agency's list of its stations into station listings.
+     Answers with an IStationListParser (pyregence.api.station-list-parser).")
 
   (-observation-normalizer [wiring unit-normalizer]
     "What turns an observation, as an agency published it, into one PyreCast
-     can take in, reading the units it was published in by UNIT-NORMALIZER.")
+     can take in, reading the units it was published in by UNIT-NORMALIZER, an
+     IUnitNormalizer (pyregence.api.unit-normalizer). Answers with an
+     IObservationNormalizer (pyregence.api.observation-normalizer).")
 
   (-unit-normalizer [wiring]
-    "What turns a unit, as an agency spelled it, into the unit it means.")
+    "What turns a unit, as an agency spelled it, into the unit it means.
+     Answers with an IUnitNormalizer (pyregence.api.unit-normalizer).")
 
   (-source-registry [wiring]
-    "The sources PyreCast can reach, each found by its source-type.")
+    "The sources PyreCast can reach, each found by its source-type. Answers
+     with an ISourceRegistry (pyregence.api.source-registry).")
 
   (-partner-networks [wiring]
-    "Which of ECCC's partner networks publishes each partner station's files.")
+    "Which of ECCC's partner networks publishes each partner station's files.
+     Answers with an IPartnerNetworks (pyregence.api.partner-networks).")
 
   (-source [wiring uri timeout-ms observation-normalizer]
-    "Where an agency publishes what its stations report, reached at URI and
-     waited on for no longer than TIMEOUT-MS, its observations read by
-     OBSERVATION-NORMALIZER."))
+    "Where an agency publishes what its stations report, reached at URI, a
+     String naming the root of the agency's API, such as
+     \"https://api.weather.gc.ca\" or \"https://api.weather.gov\", and waited
+     on for no longer than TIMEOUT-MS, a long count of milliseconds, its
+     observations read by OBSERVATION-NORMALIZER, an IObservationNormalizer
+     (pyregence.api.observation-normalizer). Answers with an ISource
+     (pyregence.api.source)."))
 
 #?(:cljs
    ;; No fields: nothing is assembled here, so there is nothing to hold. Which

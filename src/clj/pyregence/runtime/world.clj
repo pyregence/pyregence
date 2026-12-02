@@ -6,7 +6,8 @@
    no way to hand them anything, so a binding made in a root never reaches them.
    Only those functions read it; everything below them is handed what it needs.")
 
-(defrecord World [source-registry station-catalogue partner-networks])
+(defrecord ^{:doc "What a composition root built: SOURCE-REGISTRY, an ISourceRegistry (pyregence.api.source-registry); STATION-CATALOGUE, an IStationCatalogue (pyregence.api.station-catalogue); and PARTNER-NETWORKS, an IPartnerNetworks (pyregence.api.partner-networks)."}
+  World [source-registry station-catalogue partner-networks])
 
 (defonce ^:private world
   ;; defonce so that reloading this namespace at a REPL does not drop the world
@@ -14,8 +15,8 @@
   (atom nil))
 
 (defn set-world!
-  "Make WORLD the one every caller gets. Called by a composition root, before
-   anything serves a request."
+  "Make A-WORLD, a World, the one every caller gets. Called by a composition
+   root, before anything serves a request."
   [a-world]
   (reset! world a-world))
 

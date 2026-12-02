@@ -57,9 +57,11 @@
 ;; Weather Stations
 
 (defn- refresh-period-ms
-  "How long to wait between refreshes of the weather stations."
-  []
-  (* 1000 60 (get-config :pyregence.weather-stations/get-observation-stations-every-n-minutes)))
+  "How long to wait between refreshes of the weather stations, in milliseconds."
+  ^long []
+  (->> (get-config :pyregence.weather-stations/get-observation-stations-every-n-minutes)
+       (* 1000 60)
+       (long)))
 
 (defn start-get-weather-stations!
   "Refresh the world's station catalogue and partner networks now, and again
