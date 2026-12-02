@@ -29,7 +29,12 @@
      can take in, reading the units it was published in by UNIT-NORMALIZER.")
 
   (-unit-normalizer [wiring]
-    "What turns a unit, as an agency spelled it, into the unit it means."))
+    "What turns a unit, as an agency spelled it, into the unit it means.")
+
+  (-source [wiring uri timeout-ms observation-normalizer]
+    "Where an agency publishes what its stations report, reached at URI and
+     waited on for no longer than TIMEOUT-MS, its observations read by
+     OBSERVATION-NORMALIZER."))
 
 #?(:cljs
    ;; No fields: nothing is assembled here, so there is nothing to hold. Which
