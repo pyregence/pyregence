@@ -12,12 +12,12 @@
             [pyregence.api.source-registry       :as source-registry]
             [pyregence.clock                     :as clock]
             [pyregence.datatypes.agency          :as agency]
+            [pyregence.datatypes.moment          :as moment]
             [pyregence.datatypes.observation     :as observation]
             [pyregence.datatypes.source-type     :as source-type]
             [pyregence.datatypes.station         :as station]
             [pyregence.datatypes.station-listing :as station-listing]
-            [pyregence.runtime.world             :as world])
-  (:import (java.time Instant)))
+            [pyregence.runtime.world             :as world]))
 
 (def station-listings
   "The stations the weather-station scenarios name, listed as ECCC and the
@@ -75,10 +75,10 @@
                       observation/readings))))
 
 (defn- observation-at
-  "The readings captured from STATION's agency, as observed at AT-MS, epoch
-   ms."
-  [captured station at-ms]
-  (observation/->observation (str (Instant/ofEpochMilli at-ms))
+  "The readings captured from STATION's agency, as observed at AT-MS, a long
+   count of milliseconds since the epoch."
+  [captured station ^long at-ms]
+  (observation/->observation (moment/iso-8601 (moment/->moment at-ms))
                              (get captured (station/agency station))))
 
 (defn- realtime-observation

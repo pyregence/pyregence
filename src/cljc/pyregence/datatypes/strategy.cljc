@@ -6,21 +6,22 @@
 (defrecord ^{:doc "One attempt, and whatever it brings back."} Once [])
 
 (defrecord ^{:doc "One attempt, accepting only an observation made no more than
-                   MAX-AGE-MS before NOW-MS."}
-  OnceIfCurrent [now-ms max-age-ms])
+                   MAX-AGE-MS, a long count of milliseconds, before NOW, a
+                   moment."}
+  OnceIfCurrent [now ^long max-age-ms])
 
 (def once
   "One attempt, and whatever it brings back."
   (->Once))
 
 (defn once-if-current-at
-  "One attempt, accepting only an observation made no more than MAX-AGE-MS
-   before NOW-MS."
-  [now-ms max-age-ms]
-  (->OnceIfCurrent now-ms max-age-ms))
+  "One attempt, accepting only an observation made no more than MAX-AGE-MS, a
+   long count of milliseconds, before NOW, a moment."
+  [now ^long max-age-ms]
+  (->OnceIfCurrent now max-age-ms))
 
-(defn- current? [{:keys [now-ms max-age-ms]} an-observation]
-  (observation/observed-within? an-observation now-ms max-age-ms))
+(defn- current? [{:keys [now max-age-ms]} an-observation]
+  (observation/observed-within? an-observation now max-age-ms))
 
 (defn accepts?
   "Whether STRATEGY takes AN-OBSERVATION as the source's answer."

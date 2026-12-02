@@ -6,6 +6,7 @@
             [pyregence.api.source-registry       :as source-registry]
             [pyregence.api.station-catalogue     :as station-catalogue]
             [pyregence.datatypes.agency          :as agency]
+            [pyregence.datatypes.moment          :as moment]
             [pyregence.datatypes.observation     :as observation]
             [pyregence.datatypes.quantity        :as quantity]
             [pyregence.datatypes.source-type     :as source-type]
@@ -79,19 +80,20 @@
 
 (defn- source-tries
   "Where each agency's stations are observed, in the order they are tried,
-   each with how it is tried as of NOW-MS."
-  [now-ms]
-  {agency/environment-canada       [[source-type/swob-realtime (strategy/once-if-current-at now-ms realtime-max-age-ms)]
+   each with how it is tried as of NOW, a moment."
+  [now]
+  {agency/environment-canada       [[source-type/swob-realtime (strategy/once-if-current-at now realtime-max-age-ms)]
                                     [source-type/swob-ml strategy/once]]
    agency/national-weather-service [[source-type/nws-latest-observation strategy/once]]})
 
 (defn station-sources
-  "STATION's sources in SOURCE-REGISTRY, tried in turn as one, as of NOW-MS."
-  [source-registry station now-ms]
+  "STATION's sources in SOURCE-REGISTRY, tried in turn as one, as of NOW, a
+   moment."
+  [source-registry station now]
   (reduce (fn [group [a-source-type a-strategy]]
             (source-group/with-source-type group a-source-type a-strategy))
           (source-registry/get-source-group source-registry)
-          (get (source-tries now-ms) (station/agency station))))
+          (get (source-tries now) (station/agency station))))
 
 (def ^:private observed
   "The status the page shows a station under when it has an observation."
@@ -128,7 +130,7 @@
    not depend on, and the PROPERTIES of the station clicked."
   [_ properties]
   (let [station (station-sent-by-the-page properties)]
-    (latest-observation-for-the-page (station-sources (world/source-registry) station (clock/now))
+    (latest-observation-for-the-page (station-sources (world/source-registry) station (moment/->moment (clock/now)))
                                      station)))
 
 (defn refresh-weather-stations!

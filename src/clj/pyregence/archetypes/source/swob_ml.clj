@@ -17,12 +17,10 @@
             [pyregence.api.partner-networks       :as partner-networks]
             [pyregence.api.source                 :as source]
             [pyregence.clock                      :as clock]
+            [pyregence.datatypes.moment           :as moment]
             [pyregence.datatypes.observation      :as observation]
             [pyregence.datatypes.station          :as station])
-  (:import [java.io IOException]
-           [java.time Instant ZoneOffset]
-           [java.time.format DateTimeFormatter]
-           [java.time.temporal ChronoUnit]))
+  (:import [java.io IOException]))
 
 (def ^:private asked-by
   "Who PyreCast tells ECCC is asking. The MSC open-data usage policy asks for
@@ -122,36 +120,43 @@
   3)
 
 (defn- hours-back-from
-  "The UTC hour NOW-MS falls in, and each before it, latest first, as many as
-   are tried."
-  [now-ms]
-  (let [this-hour (-> (Instant/ofEpochMilli now-ms)
-                      (.atZone ZoneOffset/UTC)
-                      (.truncatedTo ChronoUnit/HOURS))]
-    (map (fn [hours-ago] (.minusHours this-hour hours-ago))
+  "The start of the UTC hour NOW, a moment, falls in, and of each hour before
+   it, latest first, as many as are tried."
+  [now]
+  (let [this-hour (moment/start-of-hour now)]
+    (map (fn [hours-ago] (moment/hours-before this-hour hours-ago))
          (range hours-tried))))
 
+(defn- day-stamp
+  "The UTC day of HOUR, a moment, as the Datamart names its day directories:
+   20261130."
+  [hour]
+  (format "%04d%02d%02d" (moment/utc-year hour) (moment/utc-month hour) (moment/utc-day hour)))
+
 (defn- hour-stamp
-  "HOUR as PATTERN writes it."
-  [hour pattern]
-  (.format hour (DateTimeFormatter/ofPattern pattern)))
+  "HOUR, a moment, as the Datamart starts the names of a partner network's
+   files: 2026-11-30-2000."
+  [hour]
+  (format "%04d-%02d-%02d-%02d%02d"
+          (moment/utc-year hour) (moment/utc-month hour) (moment/utc-day hour)
+          (moment/utc-hour hour) (moment/utc-minute hour)))
 
 (defn- partner-file-url
   "Where the Datamart at DATAMART-URI keeps the file NETWORK filed for the
    partner station whose properties are PARTNER-STATION at HOUR."
   [datamart-uri partner-station network hour]
-  (let [day (hour-stamp hour "yyyyMMdd")]
+  (let [day (day-stamp hour)]
     (str datamart-uri "/" day "/WXO-DD/observations/swob-ml/partners/"
          network "/" day "/" (station-directory partner-station) "/"
-         (hour-stamp hour "yyyy-MM-dd-HHmm") "-" (file-stem partner-station) "-"
+         (hour-stamp hour) "-" (file-stem partner-station) "-"
          (get partner-station "auto_man") "-swob.xml")))
 
 (defn- partner-file-urls
   "Where the Datamart at DATAMART-URI may keep the latest file of the partner
    station whose properties are PARTNER-STATION, in each of NETWORKS, latest
    hour first."
-  [datamart-uri partner-station networks now-ms]
-  (for [hour    (hours-back-from now-ms)
+  [datamart-uri partner-station networks now]
+  (for [hour    (hours-back-from now)
         network (sort networks)]
     (partner-file-url datamart-uri partner-station network hour)))
 
@@ -166,7 +171,7 @@
       (partner-file-urls datamart-uri
                          partner-station
                          (partner-networks/networks-of partner-networks (station-directory partner-station))
-                         (clock/now-ms clock))
+                         (moment/->moment (clock/now-ms clock)))
       [])))
 
 ;;; Reading its file

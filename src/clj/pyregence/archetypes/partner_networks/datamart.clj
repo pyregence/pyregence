@@ -7,10 +7,9 @@
    to learn where each partner station's files are kept."
   (:require [clj-http.client                :as client]
             [pyregence.api.partner-networks :as partner-networks]
-            [pyregence.clock                :as clock])
-  (:import [java.io IOException]
-           [java.time Instant ZoneOffset]
-           [java.time.format DateTimeFormatter]))
+            [pyregence.clock                :as clock]
+            [pyregence.datatypes.moment     :as moment])
+  (:import [java.io IOException]))
 
 (def ^:private asked-by
   "Who PyreCast tells ECCC is asking. The MSC open-data usage policy asks for
@@ -18,11 +17,11 @@
   "(pyrecast.org, support@sig-gis.com)")
 
 (defn- day-of
-  "The UTC day CLOCK reads, as the Datamart names its day directories."
+  "The UTC day CLOCK, a pyregence.clock/IClock, reads, as the Datamart names
+   its day directories: 20261130."
   [clock]
-  (-> (Instant/ofEpochMilli (clock/now-ms clock))
-      (.atZone ZoneOffset/UTC)
-      (.format (DateTimeFormatter/ofPattern "yyyyMMdd"))))
+  (let [today (moment/->moment (clock/now-ms clock))]
+    (format "%04d%02d%02d" (moment/utc-year today) (moment/utc-month today) (moment/utc-day today))))
 
 (defn- partners-url
   "Where the Datamart at URI lists DAY's partner networks."

@@ -1,5 +1,6 @@
 (ns pyregence.datatypes.observation
-  "What a weather station reported at one moment.")
+  "What a weather station reported at one moment."
+  (:require [pyregence.datatypes.moment :as moment]))
 
 (defrecord ^{:doc "READINGS a station took at OBSERVED-AT."}
   Observation [observed-at readings])
@@ -35,16 +36,16 @@
   [observation]
   (:observed-at observation))
 
-(defn- observed-at-ms
-  "When OBSERVATION was observed, in epoch ms."
+(defn- observed-moment
+  "The moment OBSERVATION was observed."
   [observation]
-  #?(:clj  (.toEpochMilli (java.time.Instant/parse (observed-at observation)))
-     :cljs (.getTime (js/Date. (observed-at observation)))))
+  (moment/from-iso-8601 (observed-at observation)))
 
 (defn observed-within?
-  "Whether OBSERVATION was observed no more than MAX-AGE-MS before NOW-MS."
-  [observation now-ms max-age-ms]
-  (<= (- now-ms (observed-at-ms observation)) max-age-ms))
+  "Whether OBSERVATION was observed no more than MAX-AGE-MS, a long count of
+   milliseconds, before NOW, a moment."
+  [observation now ^long max-age-ms]
+  (moment/no-older-than? (observed-moment observation) now max-age-ms))
 
 (defn readings
   "OBSERVATION's readings, each a quantity under the reading it is."
