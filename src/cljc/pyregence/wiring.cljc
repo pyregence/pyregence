@@ -5,7 +5,8 @@
    `composition/` puts the arrow the wrong way round -- an archetype sits below
    composition and would have to import upward to reach it -- and leaves a
    reader two addresses for one decision."
-  #?@(:clj  [(:require [pyregence.archetypes.unit-normalizer.registry :as arch.unit-normalizer.registry])]
+  #?@(:clj  [(:require [pyregence.archetypes.observation-normalizer.registry :as arch.observation-normalizer.registry]
+                       [pyregence.archetypes.unit-normalizer.registry :as arch.unit-normalizer.registry])]
       :cljs [(:require [pyregence.archetypes.directory.over-the-wire :as arch.directory.over-the-wire]
                        [pyregence.archetypes.session-activity.local-storage :as arch.session-activity.local-storage])
              (:require-macros [pyregence.wiring])]))
@@ -22,6 +23,10 @@
 
   (-session-activity [wiring]
     "The activity shared by every tab in this browser session.")
+
+  (-observation-normalizer [wiring unit-normalizer]
+    "What turns an observation, as an agency published it, into one PyreCast
+     can take in, reading the units it was published in by UNIT-NORMALIZER.")
 
   (-unit-normalizer [wiring]
     "What turns a unit, as an agency spelled it, into the unit it means."))
@@ -40,6 +45,9 @@
 #?(:clj
    (defrecord ServerWiring []
      IWiring
+     (-observation-normalizer [_ unit-normalizer]
+       (arch.observation-normalizer.registry/ObservationNormalizer unit-normalizer))
+
      (-unit-normalizer [_]
        (arch.unit-normalizer.registry/UnitNormalizer))))
 
