@@ -25,6 +25,9 @@
   (-session-activity [wiring]
     "The activity shared by every tab in this browser session.")
 
+  (-station-catalogue [wiring]
+    "The weather stations PyreCast puts on its map.")
+
   (-station-list-parser [wiring]
     "What reads an agency's list of its stations into station listings.")
 
