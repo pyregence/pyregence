@@ -134,7 +134,7 @@
                    xml->obs-k->val&uom))
         observations
         (if url
-          (-> url verify-url url->val&uom url)
+          (-> url verify-url url->val&uom)
           (let [partial-partner-url
                 (str
                  ca-partner-url
