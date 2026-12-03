@@ -164,7 +164,7 @@
                                               (= org-membership-status "accepted")))
                 :member              (isa? role-hierarchy user-role :member)
                 ;; super-admins / account-managers have access to all tiers
-                (:tier3-enterprise :tier2-pro :tier1-basic-paid :tier1-free-registered)
+                (:community :small-utility :mid-range-utility :enterprise)
                 (or super-admin?
                     account-manager?
                     (isa? subscription-hierarchy @subscription-tier one-auth-type))
