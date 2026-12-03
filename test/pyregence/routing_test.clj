@@ -14,7 +14,7 @@
 ;; reserved for individual members who don't belong to an org. These routes are
 ;; therefore gated on `#{:organization-admin :tier2-pro :token}`, evaluated with
 ;; AND semantics - the caller must be an accepted org-admin AND on a paid
-;; (>= tier2-pro) tier AND present a valid token. Super-admins and account
+;; (>= <tier>) tier AND present a valid token. Super-admins and account
 ;; managers bypass the tier check.
 
 (def ^:private member-management-routes

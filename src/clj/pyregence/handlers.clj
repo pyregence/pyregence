@@ -100,7 +100,7 @@
 (defn shell-tier?
   "Returns true if the subscription tier is a single-user (shell) tier, i.e. tier1 or below."
   [tier]
-  (not (isa? subscription-hierarchy tier :tier2-pro)))
+  (not (isa? subscription-hierarchy tier :small-utility)))
 
 (defn redirect-handler
   "Sends a dead session (timed out or revoked) to log in again; only a live user who genuinely
