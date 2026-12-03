@@ -28,14 +28,14 @@
   (doseq [route member-management-routes]
     (testing (str route " gate")
       (let [auth-type (get-in routes [route :auth-type])]
-        (is (= #{:organization-admin :tier2-pro :token} auth-type)
+        (is (= #{:organization-admin :small-utility :token} auth-type)
             "should require an org-admin, on a paid tier, with a valid token")))))
 
 ;; -----------------------------------------------------------------------------
 ;; route-authenticator behaviour for the member-management gate
 ;; -----------------------------------------------------------------------------
 
-(def ^:private gate #{:organization-admin :tier2-pro :token})
+(def ^:private gate #{:organization-admin :small-utility :token})
 (def ^:private valid-token "test-auth-token")
 
 (defn- request
