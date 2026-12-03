@@ -1,4 +1,5 @@
-BEGIN;
+-- This updates current values, removes old tiers and adds the new ones.
+-- TODO don't add this migration and the rename one. pick one
 
 -- 1. Migrate existing values.
 -- TODO check prod to see if these 4 UPDATEs are necessary
@@ -45,5 +46,3 @@ SET DEFAULT 'community';
 
 -- 7. Remove the original ENUM.
 DROP TYPE subscription_tier_old;
-
-COMMIT;
