@@ -30,7 +30,8 @@ CREATE OR REPLACE FUNCTION create_totp_setup(_user_id integer, _secret text)
     VALUES (_user_id, _secret, FALSE)
     ON CONFLICT (user_id) DO UPDATE
     SET secret = EXCLUDED.secret,
-        verified = FALSE
+        verified = FALSE,
+        spent_step = NULL
 
 $$ LANGUAGE SQL;
 
@@ -112,6 +113,23 @@ CREATE OR REPLACE FUNCTION mark_totp_verified(_user_id integer)
     SET verified = TRUE
     WHERE user_id = _user_id
         AND verified = FALSE
+
+$$ LANGUAGE SQL;
+
+-- Spend an authenticator code's time step: true when no step this late was
+-- spent before. One UPDATE, so two submissions of one code cannot both win:
+-- the second waits on the first's row lock, then sees its step spent.
+CREATE OR REPLACE FUNCTION spend_totp_step(_user_id integer, _step bigint)
+ RETURNS boolean AS $$
+
+    WITH spent AS (
+        UPDATE user_totp
+        SET spent_step = _step
+        WHERE user_id = _user_id
+            AND (spent_step IS NULL OR spent_step < _step)
+        RETURNING 1
+    )
+    SELECT count(1) > 0 FROM spent
 
 $$ LANGUAGE SQL;
 
