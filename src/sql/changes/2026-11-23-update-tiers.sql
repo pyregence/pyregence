@@ -3,8 +3,8 @@ BEGIN;
 -- 1. Migrate existing values.
 -- TODO check prod to see if these 4 UPDATEs are necessary
 UPDATE organizations
-SET subscription_tier = 'tier1_free_registered'
-WHERE subscription_tier = 'community';
+SET subscription_tier = 'community'
+WHERE subscription_tier = 'tier1_free_registered';
 
 UPDATE organizations
 SET subscription_tier = 'tier3_enterprise'
