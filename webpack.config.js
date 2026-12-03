@@ -20,6 +20,9 @@ class SortClosureSourceMapPlugin {
 
 module.exports = {
     mode: "production",
+    // Named, so webpack does not load Browserslist looking for a browser list
+    // this repository never had; the bundle is the same byte for byte.
+    target: "web",
     devtool: "hidden-source-map",
     context: path.resolve(__dirname),
     entry: path.resolve(__dirname, "target/public/cljs/app.js"),
