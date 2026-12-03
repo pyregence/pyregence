@@ -261,14 +261,14 @@
 (defn- help-section []
   [:div {:style {:display         "flex"
                  :justify-content "center"}}
-   [:a {:href   "https://www.pyregence.org/data-repositories/"
+   [:a {:href   "https://support.pyrecast.com/support/home"
         :target "_blank"
         :style  {:color       ($/color-picker :font-color)
                  :font-family "Avenir"
                  :font-style  "italic"
                  :margin      "0"
                  :text-align  "center"}}
-    "Learn more about the data."]])
+    "Need help? Open our knowledge base."]])
 
 (defn- opacity-input []
   [:div {:style {:margin-top "0.25rem"}}
