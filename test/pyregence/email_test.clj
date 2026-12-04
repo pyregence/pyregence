@@ -22,6 +22,10 @@
                                               {:error :SUCCESS})]
       (run))))
 
+(deftest the-mail-route-mails-no-2fa-code
+  (is (= 400 (:status (email/send-email! {} address :2fa))))
+  (is (empty? @mailed)))
+
 (deftest the-mail-route-still-mails-its-other-kinds
   (doseq [kind [:reset :new-user :match-drop :invite]]
     (email/send-email! {} address kind {}))

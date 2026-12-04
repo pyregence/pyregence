@@ -177,7 +177,7 @@
 (defn- mail-code!
   "Mails a 2FA code and says whether it went. A failure is only logged, since the page can resend."
   [user-email]
-  (try (not= 400 (:status (email/send-email! nil user-email :2fa)))
+  (try (not= 400 (:status (email/send-2fa-code user-email)))
        (catch Exception e
          (sentry/report-exception! e)
          (log-str "Sending the 2FA code failed: " (ex-message e))
