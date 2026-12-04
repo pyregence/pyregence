@@ -38,10 +38,9 @@
 
 (defn- send-verification-email! []
   (go
-    (let [user-email (:user-email @state)]
-      (if (:success (<! (u-async/call-clj-async! "send-email" user-email :2fa)))
-        (toast-message! "Verification code sent to your email")
-        (toast-message! "Failed to send verification code")))))
+    (if (:success (<! (u-async/call-clj-async! "send-2fa-code")))
+      (toast-message! "Verification code sent to your email")
+      (toast-message! "Failed to send verification code"))))
 
 (defn- handle-disable-2fa! []
   (go

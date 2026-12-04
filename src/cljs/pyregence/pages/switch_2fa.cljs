@@ -43,8 +43,7 @@
         (swap! state assoc :submitting? true)
         (let [disable-response (<! (u-async/call-clj-async! "disable-2fa" code))]
           (if (:success disable-response)
-            (let [user-email (:user-email @state)
-                  email-response (<! (u-async/call-clj-async! "send-email" user-email :2fa))]
+            (let [email-response (<! (u-async/call-clj-async! "send-2fa-code"))]
               (swap! state assoc :submitting? false)
               (if (:success email-response)
                 (do

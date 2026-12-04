@@ -91,7 +91,7 @@
     (let [user-email (:user-email @state)]
       (if-not user-email
         (toast-message! "Loading user information...")
-        (if (:success (<! (u-async/call-clj-async! "send-email" user-email :2fa)))
+        (if (:success (<! (u-async/call-clj-async! "send-2fa-code")))
           (do
             (toast-message! "Verification code sent to your email")
             (swap! state assoc :code "" :step :email-verify))
@@ -115,7 +115,7 @@
     (let [user-email (:user-email @state)]
       (if-not user-email
         (toast-message! "Loading user information...")
-        (if (:success (<! (u-async/call-clj-async! "send-email" user-email :2fa)))
+        (if (:success (<! (u-async/call-clj-async! "send-2fa-code")))
           (toast-message! "Verification code sent to your email")
           (toast-message! "Failed to send verification code"))))))
 
