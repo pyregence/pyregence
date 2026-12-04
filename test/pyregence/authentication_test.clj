@@ -81,6 +81,15 @@
   ([id email]
    (session/awaiting-2fa {} {:user_id id :user_email email} password-set-ms (clock/now))))
 
+(defn- callers-without-a-password-step
+  "Labelled sessions that hold no live, whole marker."
+  []
+  [["no session"    nil]
+   ["anonymous"     {}]
+   ["stale marker"  (update (marker) :pending-2fa assoc :expires-at 0)]
+   ["no user-email" (update (marker) :pending-2fa dissoc :user-email)]
+   ["no user-id"    (update (marker) :pending-2fa dissoc :user-id)]])
+
 (defn- verify
   "The status `verify-2fa` answers with. The email is always `account`, since the route ignores it."
   [session code]
@@ -97,11 +106,7 @@
 
 (deftest verify-2fa-refuses-a-caller-who-never-passed-the-password-step
   (testing "a correct code alone mints nothing, which is the whole ticket"
-    (doseq [[label session] [["no session"    nil]
-                             ["anonymous"     {}]
-                             ["stale marker"  (update (marker) :pending-2fa assoc :expires-at 0)]
-                             ["no user-email" (update (marker) :pending-2fa dissoc :user-email)]
-                             ["no user-id"    (update (marker) :pending-2fa dissoc :user-id)]]]
+    (doseq [[label session] (callers-without-a-password-step)]
       (let [response (authentication/verify-2fa session account (valid-code))]
         (is (= 401 (:status response)) label)
         (is (nil? (:session response)) label))))

@@ -182,6 +182,12 @@
          (log-str "Sending the 2FA code failed: " (ex-message e))
          false)))
 
+(defn- code-mailed
+  "Mails `user-email` a code and answers whether it went, so the page can offer it again."
+  [user-email]
+  (let [sent? (mail-code! user-email)]
+    (data-response {:sent? sent?} {:status (if sent? 200 502)})))
+
 (defn- await-second-factor!
   "Marks `session` as waiting, from `now`, for `user`'s second factor, mailing the code for :email."
   [session {:keys [user_id user_email] :as user} method now]
@@ -346,8 +352,7 @@
   [_ email token]
   (let [{:keys [user-id user-email] :as user} (link-user email token)]
     (if (and user (= :email (owed-second-factor user-id)))
-      (let [sent? (mail-code! user-email)]
-        (data-response {:sent? sent?} {:status (if sent? 200 502)}))
+      (code-mailed user-email)
       (invalid-reset-link))))
 
 (defn verify-reset-code
@@ -491,20 +496,27 @@
 ;;; 2FA Core Functions
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defn- pending-login
+  "Who the session's marker awaits a code from, or nil without a live marker or once their password
+   changed since its password step."
+  [session]
+  (let [pending (session/pending-user session (clock/now))]
+    (when (and pending (not (password-changed? pending)))
+      pending)))
+
 (defn verify-2fa
   "Verifies the second factor for whoever the session's marker names, then logs them in. A marker
    whose password changed since its password step counts as none.
 
    The `email` argument is ignored. The page still sends it and the marker decides who is verified."
   [session _email code]
-  (let [{:keys [user-email] :as pending} (session/pending-user session (clock/now))]
-    (if (or (nil? pending) (password-changed? pending))
-      (data-response "Not authenticated" {:status 401})
-      (check-code pending code
-                  (fn [user]
-                    ;; Cleared here, not at the password step, so a password alone can't lift the lockout.
-                    (throttle/forgive! [:password (normalize-email user-email)])
-                    (successful-login user session))))))
+  (if-let [{:keys [user-email] :as pending} (pending-login session)]
+    (check-code pending code
+                (fn [user]
+                  ;; Cleared here, not at the password step, so a password alone can't lift the lockout.
+                  (throttle/forgive! [:password (normalize-email user-email)])
+                  (successful-login user session)))
+    (data-response "Not authenticated" {:status 401})))
 
 ^:rct/test
 (comment
