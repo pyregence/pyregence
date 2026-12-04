@@ -95,7 +95,7 @@
           (sql->kw (sql-primitive (call-sql "get_org_subscription_tier" org-id))))
         (catch Exception _ nil))
       (some-> session :subscription-tier sql->kw)
-      :tier0-guest))
+      :community))
 
 (defn shell-tier?
   "Returns true if the subscription tier is a single-user (shell) tier, i.e. tier1 or below."
