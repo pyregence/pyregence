@@ -1,7 +1,6 @@
 (ns pyregence.pages.disable-2fa
   (:require
    [clojure.core.async             :refer [go <!]]
-   [cljs.reader                    :as reader]
    [pyregence.components.messaging :refer [toast-message!]]
    [pyregence.components.buttons   :as buttons]
    [pyregence.components.two-fa    :as two-fa]
@@ -16,8 +15,7 @@
    :error       false  ;; Error state
    :loading     true   ;; Loading state
    :method      nil    ;; 2FA method
-   :submitting? false  ;; Form submitting
-   :user-email  nil})  ;; User email
+   :submitting? false}) ;; Form submitting
 
 (defonce state (r/atom initial-state))
 
@@ -25,11 +23,9 @@
   (go
     (let [response (<! (u-async/call-clj-async! "get-current-user-settings"))]
       (if (and (:success response) (:body response))
-        (let [data (reader/read-string (:body response))]
-          (swap! state assoc
-                 :error false
-                 :loading false
-                 :user-email (:email data)))
+        (swap! state assoc
+               :error false
+               :loading false)
         (do
           (toast-message! "Failed to load user settings")
           (swap! state assoc
@@ -101,7 +97,7 @@
         (swap! state assoc :method method)
         (go
           (<! (fetch-user-settings!))
-          (when (and (= method :email) (:user-email @state))
+          (when (and (= method :email) (not (:error @state)))
             (send-verification-email!)))))
 
     :reagent-render

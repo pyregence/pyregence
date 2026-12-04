@@ -30,8 +30,7 @@
    :setup-key    nil             ;; Manual entry key
    :show-key?    false           ;; Show manual option
    :step         :method-choice  ;; Setup flow step
-   :submitting?  false           ;; Form submitting
-   :user-email   nil})           ;; User email
+   :submitting?  false})         ;; Form submitting
 
 (defonce state
   ^{:doc "Component state for TOTP setup process"}
@@ -79,23 +78,13 @@
               (js/setTimeout #(set! (.-location js/window) "/account-settings") redirect-delay-ms))
             (toast-message! "Invalid code. Please try again.")))))))
 
-(defn- fetch-user-email! []
-  (go
-    (let [response (<! (u-async/call-clj-async! "get-current-user-settings"))]
-      (when (and (:success response) (:body response))
-        (let [data (reader/read-string (:body response))]
-          (swap! state assoc :user-email (:email data)))))))
-
 (defn- enable-email-2fa! []
   (go
-    (let [user-email (:user-email @state)]
-      (if-not user-email
-        (toast-message! "Loading user information...")
-        (if (:success (<! (u-async/call-clj-async! "send-2fa-code")))
-          (do
-            (toast-message! "Verification code sent to your email")
-            (swap! state assoc :code "" :step :email-verify))
-          (toast-message! "Failed to send verification code"))))))
+    (if (:success (<! (u-async/call-clj-async! "send-2fa-code")))
+      (do
+        (toast-message! "Verification code sent to your email")
+        (swap! state assoc :code "" :step :email-verify))
+      (toast-message! "Failed to send verification code"))))
 
 (defn- complete-email-2fa! []
   (go
@@ -112,12 +101,9 @@
 
 (defn- send-email-verification-for-switch! []
   (go
-    (let [user-email (:user-email @state)]
-      (if-not user-email
-        (toast-message! "Loading user information...")
-        (if (:success (<! (u-async/call-clj-async! "send-2fa-code")))
-          (toast-message! "Verification code sent to your email")
-          (toast-message! "Failed to send verification code"))))))
+    (if (:success (<! (u-async/call-clj-async! "send-2fa-code")))
+      (toast-message! "Verification code sent to your email")
+      (toast-message! "Failed to send verification code"))))
 
 (defn- verify-email-and-begin-switch! []
   (go
@@ -360,12 +346,7 @@
             initial-step (if (= mode :switch) :verify-email-before-switch :method-choice)]
         (swap! state assoc :mode mode :step initial-step)
         (when (= mode :switch)
-          (go
-            (<! (fetch-user-email!))
-            (when (:user-email @state)
-              (send-email-verification-for-switch!))))
-        (when (= mode :initial)
-          (fetch-user-email!))))
+          (send-email-verification-for-switch!))))
     :reagent-render
     (fn []
       (let [{:keys [loading backup-codes mode]
