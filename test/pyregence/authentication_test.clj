@@ -10,6 +10,7 @@
             [pyregence.email          :as email]
             [pyregence.marketplace    :as marketplace]
             [pyregence.session        :as session]
+            [pyregence.session-ended  :as session-ended]
             [pyregence.throttle       :as throttle]
             [pyregence.totp           :as totp]
             [triangulum.config        :as config]
@@ -255,7 +256,9 @@
         (testing "a log-in still leaves its marker"
           (is (= user-id (get-in (authentication/log-in {} account password) [:session :pending-2fa :user-id]))))
         (testing "a reset says the send failed, so the page offers it again"
-          (is (= 502 (:status (authentication/send-reset-code {} account link-token)))))))))
+          (is (= 502 (:status (authentication/send-reset-code {} account link-token)))))
+        (testing "and so does a waiting login that asks again"
+          (is (= 502 (:status (authentication/send-2fa-code (marker))))))))))
 
 (deftest marketplace-sso-links-the-code-page-with-the-email-encoded
   (with-redefs [marketplace/sso-login (fn [_] {:user    (assoc user-row :user_email "first+last@example.test")
@@ -285,6 +288,70 @@
             (swap! t + (* 16 60 1000))
             (is (= 401 (verify session (valid-code)))))))
       (finally (clock/install! (clock/->SystemClock))))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; A code is mailed only to whoever the session names
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defn- logged-in
+  "A session as a finished login leaves it."
+  []
+  (with-second-factor nil (fn [_] (:session (authentication/log-in {} account password)))))
+
+(deftest a-code-is-mailed-to-whoever-the-session-names
+  (doseq [[label method session] [["a login waiting on its mailed code"     :email (marker)]
+                                  ["a logged-in user with an authenticator" :totp  (logged-in)]
+                                  ["a logged-in user with no second factor" nil    (logged-in)]]]
+    (with-mail
+      (fn [sent]
+        (with-second-factor method
+          (fn [_]
+            (let [response (authentication/send-2fa-code session)]
+              (is (= 200 (:status response)) label)
+              (is (= {:sent? true} (:body response)) label)
+              (is (= [account] @sent) label)
+              (is (not (contains? response :session)) (str label " keeps its session")))))))))
+
+(defn- asked-for-a-code
+  "The status and body `send-2fa-code` answers `session` with."
+  [session]
+  ((juxt :status :body) (authentication/send-2fa-code session)))
+
+(deftest a-session-that-names-nobody-is-mailed-nothing
+  (with-mail
+    (fn [sent]
+      (with-second-factor :email
+        (fn [_]
+          (doseq [[label session] (conj (callers-without-a-password-step)
+                                        ["a marker from before a reset"
+                                         (session/awaiting-2fa {} {:user_id user-id :user_email account}
+                                                               (dec password-set-ms) (clock/now))])]
+            (is (= [401 "Not authenticated"] (asked-for-a-code session)) label))))
+      (is (empty? @sent)))))
+
+(deftest a-login-that-awaits-no-mailed-code-is-mailed-none
+  (with-mail
+    (fn [sent]
+      (doseq [[label method] {"an authenticator account"         :totp
+                              "an account with no second factor" nil}]
+        (with-second-factor method
+          (fn [_]
+            (is (= [401 "Not authenticated"] (asked-for-a-code (marker))) label))))
+      (is (empty? @sent)))))
+
+(deftest an-ended-login-is-told-so-and-mailed-nothing
+  (let [session (logged-in)]
+    (with-mail
+      (fn [sent]
+        (is (session-ended/refusal? (authentication/send-2fa-code (assoc session :last-active 0)))
+            "timed out")
+        (with-redefs [database/call-sql (fn [sql-fn & args]
+                                          (if (= sql-fn "get_user_session_invalidated_at")
+                                            [{:get_user_session_invalidated_at (inc (:created-at session))}]
+                                            (apply fake-call-sql sql-fn args)))]
+          (is (session-ended/refusal? (authentication/send-2fa-code session))
+              "ended by a newer login"))
+        (is (empty? @sent))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; A reset asks for the second factor before the new password

@@ -10,7 +10,8 @@
    each other by an rct that slurped the ClojureScript and compared strings. That
    worked, and it said plainly that the arrangement was wrong: a test whose job
    is to notice two copies drifting is a test standing in for a definition."
-  (:require [clojure.string :as str]))
+  (:require [clojure.string :as str]
+            #?(:clj [triangulum.response :refer [data-response]])))
 
 (def message
   "What a person is told when the reason they were refused is that their session
@@ -21,6 +22,12 @@
   "401 rather than 403, because that is what actually went wrong: not \"you may
    not\" but \"I no longer know who you are\"."
   401)
+
+#?(:clj
+   (defn refusal
+     "The answer that turns a caller away because their session ended."
+     []
+     (data-response message {:status status})))
 
 (defn refusal?
   "Whether RESPONSE is PyreCast turning a caller away because their session

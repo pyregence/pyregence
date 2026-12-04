@@ -6,6 +6,7 @@
             [pyregence.sentry           :as sentry]
             [pyregence.session          :as session]
             [pyregence.session-cookie   :as session-cookie]
+            [pyregence.session-ended    :as session-ended]
             [pyregence.throttle         :as throttle]
             [pyregence.totp             :as totp]
             [pyregence.utils            :refer [nil-on-error ->uuid]]
@@ -582,6 +583,42 @@
               "user@pyr.dev"
               "123456")
   ;=>> {:status 403 :body "\"Invalid code\""}
+  )
+
+(defn send-2fa-code
+  "Mails a code to whoever the session names: the login its marker awaits a mailed code from, or else
+   its logged-in user. It takes no address, so nobody else can be mailed one. An ended login is told
+   so here, since the gate leaves a :token route's session unread."
+  [session]
+  (let [{:keys [user-id user-email]} (pending-login session)]
+    (cond
+      (and user-id (= :email (owed-second-factor user-id)))
+      (code-mailed user-email)
+
+      (session/live? session)
+      (code-mailed (:user-email session))
+
+      (session/ended? session)
+      (session-ended/refusal)
+
+      :else
+      (data-response "Not authenticated" {:status 401}))))
+
+^:rct/test
+(comment
+  ;; A session that names nobody is mailed nothing.
+  (mapv #(:status (send-2fa-code %)) [nil {}])
+  ;=> [401 401]
+
+  ;; The code a waiting login asks for is the one that finishes it.
+  (let [printed (atom "")
+        marked  (session/awaiting-2fa {} {:user_id 23 :user_email "email-2fa@pyr.dev"}
+                                      (last-password-set-ms 23) (clock/now))
+        asked   (with-redefs [email/send-2fa-code (fn [to] (reset! printed (with-out-str (email/mock-send-2fa-code to))))]
+                  (send-2fa-code marked))
+        code    (second (re-find #"2FA CODE for .* : (\d+)" @printed))]
+    [(:status asked) (:status (verify-2fa marked "email-2fa@pyr.dev" code))])
+  ;=> [200 200]
   )
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
