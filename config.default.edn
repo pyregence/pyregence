@@ -169,6 +169,13 @@
                                                      :parrot05    {:username "<username>" :password "<password>"}
                                                      :parrot06    {:username "<username>" :password "<password>"}}
  :pyregence.weather-stations/get-observation-stations-every-n-minutes 1440 ;; once a day
+ ;; Where the weather agencies publish. Optional: omitted, PyreCast reaches
+ ;; their public services with these values; a partial map overrides only the
+ ;; keys it names.
+ :pyregence.weather-stations/weather-services       {:eccc-api-uri       "https://api.weather.gc.ca"
+                                                     :eccc-datamart-uri  "https://dd.weather.gc.ca"
+                                                     :nws-api-uri        "https://api.weather.gov"
+                                                     :request-timeout-ms 10000}
  :pyregence.email/verification-token-expiry-minutes 15
  ;; Bounds (pentest AC): idle < 30, absolute < 8 h.
  :pyregence.auth/idle-timeout-min                   29

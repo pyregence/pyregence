@@ -12,12 +12,36 @@
    namespace and no production launch can name it -- see
    `pyregence.packaging-test`, which reads deps.edn and says so."
   (:gen-class)
-  (:require [pyregence.cli   :as cli]
-            [pyregence.clock :as clock]
-            [pyregence.test-support.advanceable-clock :as advanceable]))
+  (:require [pyregence.api.source-registry        :as source-registry]
+            [pyregence.archetypes.observation-normalizer :refer [=>ObservationNormalizer]]
+            [pyregence.archetypes.partner-networks.in-memory :as arch.partner-networks.in-memory]
+            [pyregence.archetypes.source-registry :refer [=>SourceRegistry]]
+            [pyregence.archetypes.station-catalogue.in-memory :as arch.station-catalogue.in-memory]
+            [pyregence.archetypes.unit-normalizer :refer [=>UnitNormalizer]]
+            [pyregence.cli                        :as cli]
+            [pyregence.clock                      :as clock]
+            [pyregence.datatypes.source-type      :as source-type]
+            [pyregence.runtime.world              :as world]
+            [pyregence.test-support.advanceable-clock :as advanceable]
+            [pyregence.test-support.stand-in-weather-services :as stand-in]
+            [pyregence.wiring                     :as wiring]))
 
 (defn -main
-  "Build the advanceable clock, install it, and hand the rest to the dispatch."
+  "Build the advanceable clock and the stand-in weather services, install them,
+   and hand the rest to the dispatch."
   [& args]
   (clock/install! (advanceable/advanceable-clock))
+  (let [arrangement (stand-in/shared-arrangement)]
+    (wiring/with-wiring (wiring/->ServerWiring)
+      (let [captured (stand-in/captured-readings (=>ObservationNormalizer (=>UnitNormalizer)))]
+        (world/set-world!
+         (world/->World (-> (=>SourceRegistry)
+                            (source-registry/register! source-type/swob-realtime
+                                                       (stand-in/realtime-source arrangement captured))
+                            (source-registry/register! source-type/swob-ml
+                                                       (stand-in/station-file-source arrangement captured))
+                            (source-registry/register! source-type/nws-latest-observation
+                                                       (stand-in/realtime-source arrangement captured)))
+                        (arch.station-catalogue.in-memory/StationCatalogue stand-in/station-listings)
+                        (arch.partner-networks.in-memory/PartnerNetworks {}))))))
   (cli/run args))

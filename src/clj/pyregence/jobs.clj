@@ -5,7 +5,8 @@
             [pyregence.capabilities     :refer [set-all-capabilities!]]
             [pyregence.sentry           :as sentry]
             [pyregence.throttle         :refer [sweep!]]
-            [pyregence.weather-stations :refer [periodically-get-observation-stations-in-the-background!]]
+            [pyregence.runtime.weather-stations :as weather-stations]
+            [pyregence.runtime.world    :as world]
             [triangulum.config          :refer [get-config]]
             [triangulum.logging         :refer [log-str]]))
 
@@ -55,10 +56,27 @@
 
 ;; Weather Stations
 
-(defn start-get-weather-stations! []
+(defn- refresh-period-ms
+  "How long to wait between refreshes of the weather stations, in milliseconds."
+  ^long []
+  (->> (get-config :pyregence.weather-stations/get-observation-stations-every-n-minutes)
+       (* 1000 60)
+       (long)))
+
+(defn start-get-weather-stations!
+  "Refresh the world's station catalogue and partner networks now, and again
+   every refresh period. A refresh that throws is reported to Sentry and
+   logged, and does not stop the next one."
+  []
   (future
-    (log-str "Calling pyregence.weather-stations/periodically-get-observation-stations-in-the-background!")
-    (periodically-get-observation-stations-in-the-background!)))
+    (while true
+      (try
+        (weather-stations/refresh-weather-stations! (world/station-catalogue) (world/partner-networks))
+        (log-str "Weather stations refreshed")
+        (catch Exception ex
+          (sentry/report-exception! ex)
+          (log-str "Weather stations not refreshed: " (ex-message ex))))
+      (Thread/sleep (refresh-period-ms)))))
 
 (defn stop-get-weather-stations! [fut]
   (future-cancel fut))
