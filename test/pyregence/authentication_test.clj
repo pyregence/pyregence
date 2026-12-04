@@ -168,12 +168,13 @@
    "an email verification" #(authentication/verify-user-email signed-in-elsewhere account %)})
 
 (defn- with-mail
-  "Calls `f` with an atom of the mail sent, recorded instead of sent. A mailed code then waits."
+  "Calls `f` with an atom of the addresses a code was mailed to, recorded instead of sent. A mailed
+   code then waits."
   [f]
   (let [sent (atom [])]
-    (with-redefs [email/send-email! (fn [_ to kind]
-                                      (swap! sent conj [to kind])
-                                      (when (= :2fa kind) (reset! code-waiting? true)))]
+    (with-redefs [email/send-2fa-code (fn [to]
+                                        (swap! sent conj to)
+                                        (reset! code-waiting? true))]
       (f sent))))
 
 (defn- with-second-factor
@@ -240,10 +241,10 @@
                 (is (= "/verify-2fa?email=throttle-user%40example.test&method=email"
                        (get-in response [:body :second-factor-url]))
                     label)))))
-        (is (= (repeat 2 [account :2fa]) @sent))))))
+        (is (= (repeat 2 account) @sent))))))
 
 (deftest a-failed-code-email-leaves-a-way-to-resend
-  (with-redefs [email/send-email! (fn [& _] (throw (ex-info "SMTP down" {})))]
+  (with-redefs [email/send-2fa-code (fn [& _] (throw (ex-info "SMTP down" {})))]
     (with-second-factor :email
       (fn [_]
         (testing "a log-in still leaves its marker"
@@ -265,7 +266,7 @@
           (fn [_]
             (is (= "/verify-2fa?email=throttle-user%40example.test&method=email"
                    (get-in (authentication/marketplace-sso-login {}) [:headers "Location"]))))))
-      (is (= [[account :2fa]] @sent)))))
+      (is (= [account] @sent)))))
 
 (deftest the-code-window-runs-on-the-app-clock
   (let [t (atom 0)]
@@ -330,7 +331,7 @@
           (let [asked (send-code signed-in-elsewhere)]
             (is (= {:sent? true} (:body asked)))
             (is (= 200 (:status asked)))
-            (is (= [[account :2fa]] @sent))
+            (is (= [account] @sent))
             (is (not (contains? asked :session)) "the login stays")
             (testing "the link, left as it was, opens anywhere at the code entry"
               (is (= {:step :code :method :email :sent? true} (:body (check-reset-link {})))))
@@ -408,7 +409,7 @@
 
 (deftest a-reset-while-the-code-is-mailed-still-ends-the-login
   (let [stamp (atom password-set-ms)]
-    (with-redefs [email/send-email! (fn [& _] (swap! stamp inc))]
+    (with-redefs [email/send-2fa-code (fn [& _] (swap! stamp inc))]
       (with-second-factor :email
         (fn [_]
           (with-redefs [database/call-sql (let [call-sql database/call-sql]

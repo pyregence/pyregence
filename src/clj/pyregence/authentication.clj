@@ -436,7 +436,7 @@
     (call-sql "set_verification_token" email "rct-reset" nil)
     (try
       (let [opened  (check-reset-link {} email "rct-reset")
-            _       (with-redefs [email/send-email! (fn [_ to _] (reset! printed (with-out-str (email/mock-send-2fa-code to))))]
+            _       (with-redefs [email/send-2fa-code (fn [to] (reset! printed (with-out-str (email/mock-send-2fa-code to))))]
                       (send-reset-code {} email "rct-reset"))
             other   (check-reset-link {} email "rct-reset")
             code    (second (re-find #"2FA CODE for .* : (\d+)" @printed))
@@ -456,7 +456,7 @@
     (call-sql "update_user_settings" user-id (pr-str {:timezone :utc :two-factor :email}))
     (call-sql "set_verification_token" email "rct-reset" nil)
     (try
-      (with-redefs [email/send-email! (fn [_ to _] (with-out-str (email/mock-send-2fa-code to)))]
+      (with-redefs [email/send-2fa-code (fn [to] (with-out-str (email/mock-send-2fa-code to)))]
         (log-in {} email "email2fa"))
       (:status (check-reset-link {} email "rct-reset"))
       (finally
