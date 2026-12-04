@@ -23,6 +23,12 @@
 ;; API Calls
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defn- login-expired! []
+  (go
+    (toast-message! "Your login has expired. Please sign in again.")
+    (<! (timeout 2000))
+    (u-browser/jump-to-url! "/login")))
+
 (defn- verify-2fa! []
   (go
     (reset! pending? true)
@@ -34,13 +40,19 @@
             (u-browser/jump-to-url! "/forecast"))
 
         (= status 401)
-        (do (toast-message! "Your login has expired. Please sign in again.")
-            (<! (timeout 2000))
-            (u-browser/jump-to-url! "/login"))
+        (login-expired!)
 
         :else
         (do (toast-message! (two-fa/code-rejection status))
             (reset! pending? false))))))
+
+(defn- resend-code! []
+  (go
+    (let [{:keys [success status]} (<! (u-async/call-clj-async! "send-2fa-code"))]
+      (cond
+        success        (toast-message! "A new verification code has been sent to your email.")
+        (= status 401) (login-expired!)
+        :else          (toast-message! "Failed to send verification code. Please try again.")))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; UI Components
@@ -80,7 +92,4 @@
                                  :user-email  @email
                                  :code        verification-code
                                  :on-verify   verify-2fa!
-                                 :on-resend   #(go
-                                                 (if (:success (<! (u-async/call-clj-async! "send-email" @email :2fa)))
-                                                   (toast-message! "A new verification code has been sent to your email.")
-                                                   (toast-message! "Failed to send verification code. Please try again.")))}]}])])})))
+                                 :on-resend   resend-code!}]}])])})))
