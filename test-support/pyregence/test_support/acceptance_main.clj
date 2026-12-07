@@ -13,7 +13,6 @@
    `pyregence.packaging-test`, which reads deps.edn and says so."
   (:gen-class)
   (:require [pyregence.archetypes.partner-networks.datamart :as arch.partner-networks.datamart]
-            [pyregence.archetypes.station-catalogue.in-memory :as arch.station-catalogue.in-memory]
             [pyregence.cli                                    :as cli]
             [pyregence.clock                                  :as clock]
             [pyregence.runtime.world                          :as world]
@@ -28,8 +27,8 @@
   "Build the advanceable clock and the stand-in weather services, install them,
    and hand the rest to the dispatch. The sources and partner networks are the
    live ones, composed as `pyregence.cli/weather-station-world` composes them,
-   reaching the stand-in for ECCC and the NWS; the station catalogue stays a
-   stand-in."
+   reaching the stand-in for ECCC and the NWS. The catalogue starts with the
+   scenarios' stations, which no refresh drops."
   [& args]
   (let [its-clock (advanceable/advanceable-clock)
         uri       (stand-in/serve! (stand-in/shared-arrangement) its-clock)]
@@ -39,6 +38,6 @@
                      :eccc-datamart-uri  uri
                      :nws-api-uri        uri
                      :request-timeout-ms request-timeout-ms}
-                    (arch.station-catalogue.in-memory/StationCatalogue stand-in/station-listings)
+                    (atom {:stand-in stand-in/station-listings})
                     (arch.partner-networks.datamart/PartnerNetworks uri request-timeout-ms its-clock))))
   (cli/run args))

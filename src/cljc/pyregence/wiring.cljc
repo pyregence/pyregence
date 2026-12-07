@@ -22,14 +22,6 @@
   (-session-activity [wiring]
     "The activity shared by every tab in this browser session.")
 
-  (-station-catalogue [wiring]
-    "The weather stations PyreCast puts on its map. Answers with an
-     IStationCatalogue (pyregence.api.station-catalogue).")
-
-  (-station-list-parser [wiring]
-    "What reads an agency's list of its stations into station listings.
-     Answers with an IStationListParser (pyregence.api.station-list-parser).")
-
   (-partner-networks [wiring]
     "Which of ECCC's partner networks publishes each partner station's files.
      Answers with an IPartnerNetworks (pyregence.api.partner-networks)."))

@@ -71,7 +71,7 @@
   (future
     (while true
       (try
-        (weather-stations/refresh-weather-stations! (world/station-catalogue) (world/partner-networks))
+        (weather-stations/refresh-weather-stations! (world/weather-services) (world/station-catalogue) (world/partner-networks))
         (log-str "Weather stations refreshed")
         (catch Exception ex
           (sentry/report-exception! ex)

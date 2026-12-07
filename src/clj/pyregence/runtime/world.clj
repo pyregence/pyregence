@@ -6,7 +6,7 @@
    no way to hand them anything, so a binding made in a root never reaches them.
    Only those functions read it; everything below them is handed what it needs.")
 
-(defrecord ^{:doc "What a composition root built: WEATHER-SERVICES, where each agency publishes, as `pyregence.weather-stations.sources` reads it; STATION-CATALOGUE, an IStationCatalogue (pyregence.api.station-catalogue); and PARTNER-NETWORKS, an IPartnerNetworks (pyregence.api.partner-networks)."}
+(defrecord ^{:doc "What a composition root built: WEATHER-SERVICES, where each agency publishes, as `pyregence.weather-stations.sources` reads it; STATION-CATALOGUE, an atom `pyregence.weather-stations.catalogue` reads; and PARTNER-NETWORKS, an IPartnerNetworks (pyregence.api.partner-networks)."}
  World [weather-services station-catalogue partner-networks])
 
 (defonce ^:private world

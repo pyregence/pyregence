@@ -1,45 +1,30 @@
 (ns pyregence.runtime.weather-stations-test
   (:require [clojure.test                                     :refer [deftest is]]
             [pyregence.api.partner-networks                   :as partner-networks]
-            [pyregence.api.station-catalogue                  :as station-catalogue]
-            [pyregence.archetypes.station-catalogue           :as arch.station-catalogue]
-            [pyregence.archetypes.station-catalogue.in-memory :as arch.station-catalogue.in-memory]
             [pyregence.clock                                  :as clock]
             [pyregence.datatypes.moment                       :as moment]
             [pyregence.runtime.weather-stations               :as weather-stations]
-            [pyregence.wiring                                 :as wiring]))
+            [pyregence.weather-stations.catalogue             :as catalogue]))
 
 (deftest the-page-is-sent-each-canadian-station-in-the-catalogue
-  (wiring/with-wiring
-    (reify
-      wiring/IWiring
-      (-station-catalogue [_]
-        (arch.station-catalogue.in-memory/StationCatalogue
-         [{:agency :eccc :id "8102848" :name "MECHANIC SETTLEMENT" :longitude -65.165 :latitude 45.693611}])))
-    (is (= {:type     "FeatureCollection"
-            :features [{:type       "Feature"
-                        :geometry   {:type "Point" :coordinates [-65.165 45.693611]}
-                        :properties {:msc_id    "8102848"
-                                     :name_en   "MECHANIC SETTLEMENT"
-                                     :longitude -65.165
-                                     :latitude  45.693611}}]}
-           (weather-stations/stations-on-the-map (arch.station-catalogue/=>StationCatalogue))))))
+  (is (= {:type     "FeatureCollection"
+          :features [{:type       "Feature"
+                      :geometry   {:type "Point" :coordinates [-65.165 45.693611]}
+                      :properties {:msc_id    "8102848"
+                                   :name_en   "MECHANIC SETTLEMENT"
+                                   :longitude -65.165
+                                   :latitude  45.693611}}]}
+         (weather-stations/stations-on-the-map (atom {:listed [{:agency :eccc :id "8102848" :name "MECHANIC SETTLEMENT" :longitude -65.165 :latitude 45.693611}]})))))
 
 (deftest the-page-is-sent-each-us-station-in-the-catalogue
-  (wiring/with-wiring
-    (reify
-      wiring/IWiring
-      (-station-catalogue [_]
-        (arch.station-catalogue.in-memory/StationCatalogue
-         [{:agency :nws :id "KSAC" :name "Sacramento Executive Airport" :longitude -121.49 :latitude 38.51}])))
-    (is (= {:type     "FeatureCollection"
-            :features [{:type       "Feature"
-                        :geometry   {:type "Point" :coordinates [-121.49 38.51]}
-                        :properties {:stationIdentifier "KSAC"
-                                     :name              "Sacramento Executive Airport"
-                                     :longitude         -121.49
-                                     :latitude          38.51}}]}
-           (weather-stations/stations-on-the-map (arch.station-catalogue/=>StationCatalogue))))))
+  (is (= {:type     "FeatureCollection"
+          :features [{:type       "Feature"
+                      :geometry   {:type "Point" :coordinates [-121.49 38.51]}
+                      :properties {:stationIdentifier "KSAC"
+                                   :name              "Sacramento Executive Airport"
+                                   :longitude         -121.49
+                                   :latitude          38.51}}]}
+         (weather-stations/stations-on-the-map (atom {:listed [{:agency :nws :id "KSAC" :name "Sacramento Executive Airport" :longitude -121.49 :latitude 38.51}]})))))
 
 (deftest a-canadian-station-the-page-sends-is-known-by-its-msc-id
   (is (= {:agency :eccc :id "8102848"}
@@ -90,13 +75,12 @@
 
 (deftest refreshing-the-weather-stations-reads-the-catalogue-and-the-partner-networks-again
   (let [refreshed (atom #{})]
-    (weather-stations/refresh-weather-stations!
-     (reify
-       station-catalogue/IStationCatalogue
-       (refresh-stations! [_]
-         (swap! refreshed conj :station-catalogue)))
-     (reify
-       partner-networks/IPartnerNetworks
-       (refresh-networks! [_]
-         (swap! refreshed conj :partner-networks))))
+    (with-redefs [catalogue/refresh! (fn [_ _] (swap! refreshed conj :station-catalogue))]
+      (weather-stations/refresh-weather-stations!
+       {}
+       (atom {})
+       (reify
+         partner-networks/IPartnerNetworks
+         (refresh-networks! [_]
+           (swap! refreshed conj :partner-networks)))))
     (is (= #{:station-catalogue :partner-networks} @refreshed))))

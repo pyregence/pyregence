@@ -1,10 +1,10 @@
 (ns pyregence.runtime.weather-stations
   "What triangulum calls when the page asks for the stations to put on its map."
   (:require [pyregence.api.partner-networks      :as partner-networks]
-            [pyregence.api.station-catalogue     :as station-catalogue]
             [pyregence.datatypes.moment          :as moment]
             [pyregence.clock                     :as clock]
             [pyregence.runtime.world             :as world]
+            [pyregence.weather-stations.catalogue :as catalogue]
             [pyregence.weather-stations.sources  :as sources]))
 
 (def ^:private property-keys
@@ -33,11 +33,10 @@
    :features features})
 
 (defn stations-on-the-map
-  "Every station in STATION-CATALOGUE, an IStationCatalogue, as the page draws
-   them."
-  [station-catalogue]
+  "Every station in CATALOGUE, as the page draws them."
+  [catalogue]
   (feature-collection
-   (map as-feature (station-catalogue/get-stations! station-catalogue))))
+   (map as-feature (catalogue/stations catalogue))))
 
 (defn get-weather-stations
   "Called by name for the page, with its session, which the stations do not
@@ -185,9 +184,9 @@
                                                                   (now-on clock)))))
 
 (defn refresh-weather-stations!
-  "Read again every station the agencies list, into STATION-CATALOGUE, an
-   IStationCatalogue, and which networks file which partner stations, into
-   PARTNER-NETWORKS, an IPartnerNetworks."
-  [station-catalogue partner-networks]
-  (station-catalogue/refresh-stations! station-catalogue)
+  "Read again every station the agencies at SERVICES list, into CATALOGUE, and
+   which networks file which partner stations, into PARTNER-NETWORKS, an
+   IPartnerNetworks."
+  [services catalogue partner-networks]
+  (catalogue/refresh! catalogue services)
   (partner-networks/refresh-networks! partner-networks))
