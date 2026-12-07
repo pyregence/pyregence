@@ -8,8 +8,7 @@
             [pyregence.match-drop                     :as match-drop]
             [pyregence.red-flag                       :as red-flag]
             [pyregence.session                        :as session]
-            [pyregence.runtime.weather-stations       :as weather-stations]
-            [pyregence.weather-stations.CA.xml-server :as ca-xml-server]))
+            [pyregence.runtime.weather-stations       :as weather-stations]))
 
 (def routes
   {;; Page Routes
@@ -147,9 +146,6 @@
    [:post "/clj/get-current-user-organization"]      {:handler (clj-handler authentication/get-current-user-organization)
                                                      :auth-type #{:member :token}
                                                      :auth-action :block}
-   [:post "/clj/get-observations-from-ca-xml-server"] {:handler (clj-handler ca-xml-server/get-observations)
-                                                       :auth-type #{:token :member}
-                                                       :auth-action :block}
    [:post "/clj/get-org-member-users"]               {:handler (clj-handler authentication/get-org-member-users)
                                                      :auth-type #{:organization-admin :tier2-pro :token}
                                                      :auth-action :block}
