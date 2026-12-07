@@ -1,35 +1,29 @@
 (ns pyregence.runtime.weather-stations
   "What triangulum calls when the page asks for the stations to put on its map."
   (:require [pyregence.api.partner-networks      :as partner-networks]
-            [pyregence.api.source                :as source]
-            [pyregence.api.source-group          :as source-group]
-            [pyregence.api.source-registry       :as source-registry]
             [pyregence.api.station-catalogue     :as station-catalogue]
             [pyregence.datatypes.moment          :as moment]
-            [pyregence.datatypes.source-type     :as source-type]
-            [pyregence.datatypes.strategy        :as strategy]
             [pyregence.clock                     :as clock]
-            [pyregence.runtime.world             :as world]))
+            [pyregence.runtime.world             :as world]
+            [pyregence.weather-stations.sources  :as sources]))
 
 (def ^:private property-keys
   "The keys each agency's stations are read under by the page, which takes
    them from the agency's own replies."
-  {:eccc       {:id :msc_id            :name :name_en}
-   :nws {:id :stationIdentifier :name :name}})
+  {:eccc {:id :msc_id            :name :name_en}
+   :nws  {:id :stationIdentifier :name :name}})
 
 (defn- as-feature
-  "LISTING, a station listing (pyregence.datatypes.station-listing), as one
-   GeoJSON feature, in the properties the page reads."
-  [listing]
-  (let [station                     (select-keys listing [:agency :id])
-        {id-key :id name-key :name} (property-keys (:agency station))]
+  "A station LISTING, as one GeoJSON feature, in the properties the page reads."
+  [{:keys [agency id name longitude latitude]}]
+  (let [{id-key :id name-key :name} (property-keys agency)]
     {:type       "Feature"
      :geometry   {:type        "Point"
-                  :coordinates [(:longitude listing) (:latitude listing)]}
-     :properties {id-key     (:id station)
-                  name-key   (:name listing)
-                  :longitude (:longitude listing)
-                  :latitude  (:latitude listing)}}))
+                  :coordinates [longitude latitude]}
+     :properties {id-key     id
+                  name-key   name
+                  :longitude longitude
+                  :latitude  latitude}}))
 
 (defn- feature-collection
   "FEATURES as one GeoJSON feature collection. FEATURES are GeoJSON feature
@@ -95,30 +89,6 @@
   (let [agency (agency-whose-id-is-in properties)]
     {:agency agency :id (get properties (id-key agency))}))
 
-(def ^:private realtime-max-age-ms
-  "How old a realtime observation may be and still count as current. ECCC's
-   realtime collection has kept serving a station's last observation for days
-   after it stopped updating."
-  (* 2 60 60 1000))
-
-(defn- source-tries
-  "Where each agency's stations are observed, in the order they are tried,
-   each with how it is tried as of NOW, a moment (pyregence.datatypes.moment)."
-  [now]
-  {:eccc       [[source-type/swob-realtime (strategy/once-if-current-at now realtime-max-age-ms)]
-                [source-type/swob-ml strategy/once]]
-   :nws [[source-type/nws-latest-observation strategy/once]]})
-
-(defn station-sources
-  "STATION's sources in SOURCE-REGISTRY, an ISourceRegistry, tried in turn as
-   one, as of NOW, a moment (pyregence.datatypes.moment). STATION is a station
-   (pyregence.datatypes.station)."
-  [source-registry station now]
-  (reduce (fn [group [a-source-type a-strategy]]
-            (source-group/with-source-type group a-source-type a-strategy))
-          (source-registry/get-source-group source-registry)
-          (get (source-tries now) (:agency station))))
-
 (def ^:private observed
   "The status the page shows a station under when it has an observation."
   "observed")
@@ -127,14 +97,6 @@
   "The status the page shows a station under when none of its sources
    answered."
   "service-unavailable")
-
-(defn- observed-for-the-page
-  "OBSERVATION, an observation (pyregence.datatypes.observation), as the
-   Weather Station Tool shows it."
-  [observation]
-  {:observation-status observed
-   :observed-at        (:observed-at observation)
-   :readings           (:readings observation)})
 
 (defn deadline-passed?
   "Whether, at NOW, an observation asked for at ASKED has missed its
@@ -167,15 +129,14 @@
   [clock]
   (moment/->moment (clock/now-ms clock)))
 
-(defn- retrieved-by-the-deadline!
-  "What SOURCE, an ISource, reports for STATION, a station
-   (pyregence.datatypes.station), or unavailable once the deadline has passed
-   on CLOCK, a pyregence.clock/IClock, without an answer. The lookup is
-   cancelled then, which frees the request thread; a request it has open still
-   runs to its own timeout."
-  [clock source station]
+(defn- by-the-deadline!
+  "What LOOKUP!, a function of no arguments, answers, or nil once the
+   deadline has passed on CLOCK, a pyregence.clock/IClock, without an answer.
+   The lookup is cancelled then, which frees the request thread; a request it
+   has open still runs to its own timeout."
+  [clock lookup!]
   (let [asked  (now-on clock)
-        lookup (future (source/retrieve! source station))]
+        lookup (future (lookup!))]
     (loop []
       (let [answer (deref lookup tick-ms still-asking)]
         (cond
@@ -190,15 +151,14 @@
           (recur))))))
 
 (defn latest-observation-for-the-page
-  "What SOURCE, an ISource, reports for STATION, a station
-   (pyregence.datatypes.station), as the Weather Station Tool shows it: the
-   weather service is unavailable if SOURCE has not answered by the deadline,
-   as CLOCK, a pyregence.clock/IClock, reckons it."
-  [clock source station]
-  (let [observation (retrieved-by-the-deadline! clock source station)]
-    (if (some? observation)
-      (observed-for-the-page observation)
-      {:observation-status service-unavailable})))
+  "What LOOKUP!, a function of no arguments, answers, as the Weather Station
+   Tool shows it: the weather service is unavailable if it has no observation
+   or has not answered by the deadline, as CLOCK, a pyregence.clock/IClock,
+   reckons it."
+  [clock lookup!]
+  (if-let [observation (by-the-deadline! clock lookup!)]
+    (assoc observation :observation-status observed)
+    {:observation-status service-unavailable}))
 
 (defn get-latest-observation
   "Called by name for the page, with its session, which the observation does
@@ -219,8 +179,10 @@
   (let [clock   (clock/clock)
         station (station-sent-by-the-page properties)]
     (latest-observation-for-the-page clock
-                                     (station-sources (world/source-registry) station (now-on clock))
-                                     station)))
+                                     #(sources/latest-observation (world/weather-services)
+                                                                  (world/partner-networks)
+                                                                  station
+                                                                  (now-on clock)))))
 
 (defn refresh-weather-stations!
   "Read again every station the agencies list, into STATION-CATALOGUE, an

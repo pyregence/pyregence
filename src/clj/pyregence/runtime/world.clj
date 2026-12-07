@@ -6,8 +6,8 @@
    no way to hand them anything, so a binding made in a root never reaches them.
    Only those functions read it; everything below them is handed what it needs.")
 
-(defrecord ^{:doc "What a composition root built: SOURCE-REGISTRY, an ISourceRegistry (pyregence.api.source-registry); STATION-CATALOGUE, an IStationCatalogue (pyregence.api.station-catalogue); and PARTNER-NETWORKS, an IPartnerNetworks (pyregence.api.partner-networks)."}
-  World [source-registry station-catalogue partner-networks])
+(defrecord ^{:doc "What a composition root built: WEATHER-SERVICES, where each agency publishes, as `pyregence.weather-stations.sources` reads it; STATION-CATALOGUE, an IStationCatalogue (pyregence.api.station-catalogue); and PARTNER-NETWORKS, an IPartnerNetworks (pyregence.api.partner-networks)."}
+ World [weather-services station-catalogue partner-networks])
 
 (defonce ^:private world
   ;; defonce so that reloading this namespace at a REPL does not drop the world
@@ -29,10 +29,10 @@
                            "asks for a service; this process reached one without.")
                       {}))))
 
-(defn source-registry
-  "The sources PyreCast can reach."
+(defn weather-services
+  "Where each agency publishes."
   []
-  (:source-registry (get-world)))
+  (:weather-services (get-world)))
 
 (defn station-catalogue
   "The weather stations PyreCast puts on its map."

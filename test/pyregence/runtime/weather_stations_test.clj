@@ -1,16 +1,11 @@
 (ns pyregence.runtime.weather-stations-test
   (:require [clojure.test                                     :refer [deftest is]]
             [pyregence.api.partner-networks                   :as partner-networks]
-            [pyregence.api.source                             :as source]
-            [pyregence.api.source-registry                    :as source-registry]
             [pyregence.api.station-catalogue                  :as station-catalogue]
-            [pyregence.archetypes.source-registry             :as arch.source-registry]
-            [pyregence.archetypes.source-registry.in-memory   :as arch.source-registry.in-memory]
             [pyregence.archetypes.station-catalogue           :as arch.station-catalogue]
             [pyregence.archetypes.station-catalogue.in-memory :as arch.station-catalogue.in-memory]
             [pyregence.clock                                  :as clock]
             [pyregence.datatypes.moment                       :as moment]
-            [pyregence.datatypes.source-type                  :as source-type]
             [pyregence.runtime.weather-stations               :as weather-stations]
             [pyregence.wiring                                 :as wiring]))
 
@@ -60,80 +55,6 @@
                                                      :longitude         -121.49
                                                      :latitude          38.51}))))
 
-(deftest a-canadian-station-without-a-realtime-observation-is-observed-through-its-station-file
-  (wiring/with-wiring
-    (reify
-      wiring/IWiring
-      (-source-registry [_]
-        (arch.source-registry.in-memory/SourceRegistry)))
-    (let [from-the-station-file {:observed-at "2026-11-06T17:00:00.000Z"
-                                 :readings {:air-temperature {:value 15.1 :unit "°C"}}}
-          mechanic-settlement   {:agency :eccc :id "8102848"}
-          source-registry       (-> (arch.source-registry/=>SourceRegistry)
-                                    (source-registry/register! source-type/swob-realtime
-                                                               (reify
-                                                                 source/ISource
-                                                                 (retrieve! [_ _station]
-                                                                   nil)))
-                                    (source-registry/register! source-type/swob-ml
-                                                               (reify
-                                                                 source/ISource
-                                                                 (retrieve! [_ _station]
-                                                                   from-the-station-file))))]
-      (is (= from-the-station-file
-             (source/retrieve! (weather-stations/station-sources source-registry
-                                                                 mechanic-settlement
-                                                                 (moment/from-iso-8601 "2026-11-06T17:00:00Z"))
-                               mechanic-settlement))))))
-
-(deftest a-canadian-station-whose-realtime-observation-is-days-old-is-observed-through-its-station-file
-  (wiring/with-wiring
-    (reify
-      wiring/IWiring
-      (-source-registry [_]
-        (arch.source-registry.in-memory/SourceRegistry)))
-    (let [from-the-station-file {:observed-at "2026-11-06T16:00:00Z"
-                                 :readings {:air-temperature {:value 15.1 :unit "°C"}}}
-          shearwater            {:agency :eccc :id "8205090"}
-          source-registry       (-> (arch.source-registry/=>SourceRegistry)
-                                    (source-registry/register! source-type/swob-realtime
-                                                               (reify
-                                                                 source/ISource
-                                                                 (retrieve! [_ _station]
-                                                                   {:observed-at "2026-11-03T16:00:00Z"
-                                                                    :readings {:air-temperature {:value 9.0 :unit "°C"}}})))
-                                    (source-registry/register! source-type/swob-ml
-                                                               (reify
-                                                                 source/ISource
-                                                                 (retrieve! [_ _station]
-                                                                   from-the-station-file))))]
-      (is (= from-the-station-file
-             (source/retrieve! (weather-stations/station-sources source-registry
-                                                                 shearwater
-                                                                 (moment/from-iso-8601 "2026-11-06T17:00:00Z"))
-                               shearwater))))))
-
-(deftest a-us-station-is-observed-through-the-national-weather-service
-  (wiring/with-wiring
-    (reify
-      wiring/IWiring
-      (-source-registry [_]
-        (arch.source-registry.in-memory/SourceRegistry)))
-    (let [from-the-nws         {:observed-at "2026-11-06T17:00:00.000Z"
-                                :readings {:air-temperature {:value 15.1 :unit "°C"}}}
-          sacramento-executive {:agency :nws :id "KSAC"}
-          source-registry      (-> (arch.source-registry/=>SourceRegistry)
-                                   (source-registry/register! source-type/nws-latest-observation
-                                                              (reify
-                                                                source/ISource
-                                                                (retrieve! [_ _station]
-                                                                  from-the-nws))))]
-      (is (= from-the-nws
-             (source/retrieve! (weather-stations/station-sources source-registry
-                                                                 sacramento-executive
-                                                                 (moment/from-iso-8601 "2026-11-06T17:00:00Z"))
-                               sacramento-executive))))))
-
 (deftest a-station-observation-is-sent-to-the-page-with-when-and-what-it-observed
   (is (= {:observation-status "observed"
           :observed-at        "2026-11-06T17:00:00.000Z"
@@ -144,13 +65,9 @@
             clock/IClock
             (now-ms [_]
               1796070600000))
-          (reify
-            source/ISource
-            (retrieve! [_ _station]
-              {:observed-at "2026-11-06T17:00:00.000Z"
-               :readings {:air-temperature   {:value 15.1 :unit "°C"}
-                          :relative-humidity {:value 100 :unit "%"}}}))
-          {:agency :eccc :id "8102848"}))))
+          (constantly {:observed-at "2026-11-06T17:00:00.000Z"
+                       :readings    {:air-temperature   {:value 15.1 :unit "°C"}
+                                     :relative-humidity {:value 100 :unit "%"}}})))))
 
 (deftest a-station-whose-weather-service-is-down-is-sent-to-the-page-as-unavailable
   (is (= {:observation-status "service-unavailable"}
@@ -159,11 +76,7 @@
             clock/IClock
             (now-ms [_]
               1796070600000))
-          (reify
-            source/ISource
-            (retrieve! [_ _station]
-              nil))
-          {:agency :eccc :id "8102848"}))))
+          (constantly nil)))))
 
 (deftest an-observation-asked-for-has-not-missed-its-deadline-before-it-passes
   (is (not (weather-stations/deadline-passed? (moment/->moment 1796070600000)

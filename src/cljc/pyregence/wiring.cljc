@@ -5,8 +5,7 @@
    `composition/` puts the arrow the wrong way round -- an archetype sits below
    composition and would have to import upward to reach it -- and leaves a
    reader two addresses for one decision."
-  #?@(:clj  [(:require [pyregence.archetypes.source-registry.in-memory :as arch.source-registry.in-memory])]
-      :cljs [(:require [pyregence.archetypes.directory.over-the-wire :as arch.directory.over-the-wire]
+  #?@(:cljs [(:require [pyregence.archetypes.directory.over-the-wire :as arch.directory.over-the-wire]
                        [pyregence.archetypes.session-activity.local-storage :as arch.session-activity.local-storage])
              (:require-macros [pyregence.wiring])]))
 
@@ -31,22 +30,9 @@
     "What reads an agency's list of its stations into station listings.
      Answers with an IStationListParser (pyregence.api.station-list-parser).")
 
-
-
-  (-source-registry [wiring]
-    "The sources PyreCast can reach, each found by its source-type. Answers
-     with an ISourceRegistry (pyregence.api.source-registry).")
-
   (-partner-networks [wiring]
     "Which of ECCC's partner networks publishes each partner station's files.
-     Answers with an IPartnerNetworks (pyregence.api.partner-networks).")
-
-  (-source [wiring uri timeout-ms]
-    "Where an agency publishes what its stations report, reached at URI, a
-     String naming the root of the agency's API, such as
-     \"https://api.weather.gc.ca\" or \"https://api.weather.gov\", and waited
-     on for no longer than TIMEOUT-MS, a long count of milliseconds. Answers with an ISource
-     (pyregence.api.source)."))
+     Answers with an IPartnerNetworks (pyregence.api.partner-networks)."))
 
 #?(:cljs
    ;; No fields: nothing is assembled here, so there is nothing to hold. Which
@@ -58,12 +44,6 @@
 
      (-session-activity [_]
        (arch.session-activity.local-storage/SessionActivity))))
-
-#?(:clj
-   (defrecord ServerWiring []
-     IWiring
-     (-source-registry [_]
-       (arch.source-registry.in-memory/SourceRegistry))))
 
 (def ^:dynamic *wiring*
   "Nil outside a composition, deliberately: an archetype asked without one

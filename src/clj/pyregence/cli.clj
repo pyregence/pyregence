@@ -1,20 +1,13 @@
 (ns pyregence.cli
   (:gen-class)
   (:require
-   [pyregence.api.source-registry                              :as source-registry]
    [pyregence.archetypes.partner-networks.datamart             :as arch.partner-networks.datamart]
-   [pyregence.archetypes.source-registry                       :refer [=>SourceRegistry]]
-   [pyregence.archetypes.source.nws-latest-observation         :as arch.source.nws-latest-observation]
-   [pyregence.archetypes.source.swob-ml                        :as arch.source.swob-ml]
-   [pyregence.archetypes.source.swob-realtime                  :as arch.source.swob-realtime]
    [pyregence.archetypes.station-catalogue.over-the-wire       :as arch.station-catalogue.over-the-wire]
    [pyregence.archetypes.station-list-parser.environment-canada :as arch.station-list-parser.environment-canada]
    [pyregence.archetypes.station-list-parser.national-weather-service :as arch.station-list-parser.national-weather-service]
    [pyregence.clock                                            :as clock]
-   [pyregence.datatypes.source-type                            :as source-type]
    [pyregence.runtime.world                                    :as world]
    [pyregence.sentry                                           :as sentry]
-   [pyregence.wiring                                           :as wiring]
    [triangulum.build-db                                        :as build-db]
    [triangulum.cli                                             :refer [get-cli-options]]
    [triangulum.config                                          :refer [get-config]]
@@ -60,28 +53,16 @@
 (defn weather-station-world
   "Everything the weather stations reach in production, from where each agency
    publishes in WEATHER-SERVICES, the hour read from CLOCK, a
-   pyregence.clock/IClock. Called inside the server wiring, since the
-   source registry is built through it. WEATHER-SERVICES has the shape of
+   pyregence.clock/IClock. WEATHER-SERVICES has the shape of
    `published-weather-services`: :eccc-api-uri, ECCC's API root, such as
    \"https://api.weather.gc.ca\"; :eccc-datamart-uri, ECCC's Datamart root,
    such as \"https://dd.weather.gc.ca\"; :nws-api-uri, the NWS's API root, such
    as \"https://api.weather.gov\"; and :request-timeout-ms, a whole number of
    milliseconds, such as 10000."
-  [{:keys [eccc-api-uri eccc-datamart-uri nws-api-uri request-timeout-ms] :as weather-services} clock]
-  (let [partner-networks (arch.partner-networks.datamart/PartnerNetworks eccc-datamart-uri request-timeout-ms clock)]
-    (world/->World (-> (=>SourceRegistry)
-                       (source-registry/register! source-type/swob-realtime
-                                                  (arch.source.swob-realtime/Source eccc-api-uri request-timeout-ms))
-                       (source-registry/register! source-type/swob-ml
-                                                  (arch.source.swob-ml/Source eccc-api-uri
-                                                                              eccc-datamart-uri
-                                                                              request-timeout-ms
-                                                                              partner-networks
-                                                                              clock))
-                       (source-registry/register! source-type/nws-latest-observation
-                                                  (arch.source.nws-latest-observation/Source nws-api-uri request-timeout-ms)))
-                   (arch.station-catalogue.over-the-wire/StationCatalogue (station-lists weather-services) request-timeout-ms)
-                   partner-networks)))
+  [{:keys [eccc-datamart-uri request-timeout-ms] :as weather-services} clock]
+  (world/->World weather-services
+                 (arch.station-catalogue.over-the-wire/StationCatalogue (station-lists weather-services) request-timeout-ms)
+                 (arch.partner-networks.datamart/PartnerNetworks eccc-datamart-uri request-timeout-ms clock)))
 
 (defn run
   "The dispatch, with no opinion about what this process was composed out of.
@@ -119,9 +100,8 @@
   (let [system-clock (clock/->SystemClock)]
     (clock/install! system-clock)
     (sentry/init!)
-    (wiring/with-wiring (wiring/->ServerWiring)
-      (-> published-weather-services
-          (merge (get-config :pyregence.weather-stations/weather-services))
-          (weather-station-world system-clock)
-          world/set-world!)))
+    (-> published-weather-services
+        (merge (get-config :pyregence.weather-stations/weather-services))
+        (weather-station-world system-clock)
+        world/set-world!))
   (run args))

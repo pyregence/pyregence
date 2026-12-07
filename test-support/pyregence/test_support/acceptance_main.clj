@@ -12,19 +12,13 @@
    namespace and no production launch can name it -- see
    `pyregence.packaging-test`, which reads deps.edn and says so."
   (:gen-class)
-  (:require [pyregence.api.source-registry        :as source-registry]
-            [pyregence.archetypes.partner-networks.datamart :as arch.partner-networks.datamart]
-            [pyregence.archetypes.source-registry :refer [=>SourceRegistry]]
-            [pyregence.archetypes.source.swob-ml  :as arch.source.swob-ml]
-            [pyregence.archetypes.source.swob-realtime :as arch.source.swob-realtime]
+  (:require [pyregence.archetypes.partner-networks.datamart :as arch.partner-networks.datamart]
             [pyregence.archetypes.station-catalogue.in-memory :as arch.station-catalogue.in-memory]
-            [pyregence.cli                        :as cli]
-            [pyregence.clock                      :as clock]
-            [pyregence.datatypes.source-type      :as source-type]
-            [pyregence.runtime.world              :as world]
-            [pyregence.test-support.advanceable-clock :as advanceable]
-            [pyregence.test-support.stand-in-weather-services :as stand-in]
-            [pyregence.wiring                     :as wiring]))
+            [pyregence.cli                                    :as cli]
+            [pyregence.clock                                  :as clock]
+            [pyregence.runtime.world                          :as world]
+            [pyregence.test-support.advanceable-clock         :as advanceable]
+            [pyregence.test-support.stand-in-weather-services :as stand-in]))
 
 (def ^:private request-timeout-ms
   "As `pyregence.cli` publishes it for a config.edn that names none."
@@ -32,30 +26,19 @@
 
 (defn -main
   "Build the advanceable clock and the stand-in weather services, install them,
-   and hand the rest to the dispatch. ECCC's sources and partner networks are
-   the live ones, composed as `pyregence.cli/weather-station-world` composes
-   them, reaching the stand-in ECCC; the National Weather Service's source and
-   the station catalogue stay stand-ins."
+   and hand the rest to the dispatch. The sources and partner networks are the
+   live ones, composed as `pyregence.cli/weather-station-world` composes them,
+   reaching the stand-in for ECCC and the NWS; the station catalogue stays a
+   stand-in."
   [& args]
-  (let [its-clock   (advanceable/advanceable-clock)
-        arrangement (stand-in/shared-arrangement)
-        eccc-uri    (stand-in/serve-eccc! arrangement its-clock)]
+  (let [its-clock (advanceable/advanceable-clock)
+        uri       (stand-in/serve! (stand-in/shared-arrangement) its-clock)]
     (clock/install! its-clock)
-    (wiring/with-wiring (wiring/->ServerWiring)
-      (let [captured         (stand-in/captured-readings)
-            partner-networks (arch.partner-networks.datamart/PartnerNetworks eccc-uri request-timeout-ms its-clock)]
-        (world/set-world!
-         (world/->World (-> (=>SourceRegistry)
-                            (source-registry/register! source-type/swob-realtime
-                                                       (arch.source.swob-realtime/Source eccc-uri request-timeout-ms))
-                            (source-registry/register! source-type/swob-ml
-                                                       (arch.source.swob-ml/Source eccc-uri
-                                                                                   eccc-uri
-                                                                                   request-timeout-ms
-                                                                                   partner-networks
-                                                                                   its-clock))
-                            (source-registry/register! source-type/nws-latest-observation
-                                                       (stand-in/realtime-source arrangement captured its-clock)))
-                        (arch.station-catalogue.in-memory/StationCatalogue stand-in/station-listings)
-                        partner-networks)))))
+    (world/set-world!
+     (world/->World {:eccc-api-uri       uri
+                     :eccc-datamart-uri  uri
+                     :nws-api-uri        uri
+                     :request-timeout-ms request-timeout-ms}
+                    (arch.station-catalogue.in-memory/StationCatalogue stand-in/station-listings)
+                    (arch.partner-networks.datamart/PartnerNetworks uri request-timeout-ms its-clock))))
   (cli/run args))

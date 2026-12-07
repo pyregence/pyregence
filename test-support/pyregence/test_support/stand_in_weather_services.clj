@@ -1,21 +1,16 @@
 (ns pyregence.test-support.stand-in-weather-services
-  "Stand-ins for the places ECCC publishes what its stations report, arranged by
-   the acceptance suite over nREPL.
+  "A stand-in for the places ECCC and the National Weather Service publish what
+   their stations report, served over HTTP and arranged by the acceptance suite
+   over nREPL.
 
    Not production code, for the reason `advanceable-clock` is not: test-support
-   is on no artifact's classpath. `acceptance-main` registers these where a
-   production root registers the live sources. Every station is current in both
-   until a scenario arranges otherwise."
+   is on no artifact's classpath. `acceptance-main` points the live sources at
+   it. Every station is current until a scenario arranges otherwise."
   (:require [clojure.data.json                   :as json]
             [clojure.java.io                     :as io]
             [clojure.string                      :as str]
-            [pyregence.api.source                :as source]
-            [pyregence.api.source-registry       :as source-registry]
             [pyregence.clock                     :as clock]
-            [pyregence.datatypes.moment          :as moment]
-            [pyregence.datatypes.source-type     :as source-type]
-            [pyregence.runtime.world             :as world]
-            [pyregence.weather-stations.readings :as readings])
+            [pyregence.datatypes.moment          :as moment])
   (:import [com.sun.net.httpserver HttpExchange HttpHandler HttpServer]
            [java.net InetSocketAddress URLDecoder]
            [java.util.concurrent Executors]))
@@ -29,30 +24,12 @@
    {:agency :eccc :id "8205090" :name "Shearwater" :longitude -63.50 :latitude 44.64}
    {:agency :nws :id "KSAC" :name "Sacramento Executive Airport" :longitude -121.49 :latitude 38.51}])
 
-;; The acceptance suite names a provider by the word its scenarios use.
-(def ^:private providers
-  {:eccc       :eccc
-   :nws :nws})
-
-;; ... and a station by the word its scenarios use.
+;; The acceptance suite names a station by the word its scenarios use.
 (def ^:private scenario-stations
   {"8102848"     :mechanic-settlement
    "BC_WMB_1029" :five-mile
    "8205090"     :shearwater
    "KSAC"        :sacramento-executive})
-
-(defn- provider-of
-  "The word scenarios use for the provider running STATION, a station
-   (pyregence.datatypes.station): :eccc or :nws."
-  [station]
-  (providers (:agency station)))
-
-(defn- down?
-  "Whether a scenario took down the provider running STATION, a station
-   (pyregence.datatypes.station), as ARRANGEMENT says. ARRANGEMENT is the atom
-   `shared-arrangement` makes."
-  [^clojure.lang.Atom arrangement station]
-  (= :down (get @arrangement (provider-of station))))
 
 (defn- not-answering?
   "Whether ARRANGED, what a scenario arranged for a provider, says it takes
@@ -73,62 +50,13 @@
    (pyregence.datatypes.station). ARRANGEMENT is the atom `shared-arrangement`
    makes."
   [^clojure.lang.Atom arrangement station]
-  (get @arrangement [(provider-of station) (scenario-stations (:id station))]))
+  (get @arrangement [(:agency station) (scenario-stations (:id station))]))
 
 (def ^:private captured-replies
   "What each agency's realtime service answered for one of its stations on
    2026-11-30, as it answered."
-  {:eccc       "pyregence/test_support/captured/swob_realtime_8102848.json"
-   :nws "pyregence/test_support/captured/nws_latest_observation_KSAC.json"})
-
-(defn captured-readings
-  "Called once, at startup, by `pyregence.test-support.acceptance-main`: the
-   readings of each agency's captured reply, read as a live source would read
-   them. Answers with a map from each agency (pyregence.datatypes.agency) to
-   its readings."
-  []
-  {:eccc       (-> (get captured-replies :eccc) io/resource slurp
-                   readings/swob-realtime :readings)
-   :nws (-> (get captured-replies :nws) io/resource slurp
-            readings/nws-latest :readings)})
-
-(defn- observation-at
-  "The readings captured from STATION's agency, as observed at AT-MS, a long
-   count of milliseconds since the epoch. STATION is a station
-   (pyregence.datatypes.station); CAPTURED maps each agency
-   (pyregence.datatypes.agency) to its captured readings, as
-   `captured-readings` answers."
-  [^clojure.lang.IPersistentMap captured station ^long at-ms]
-  {:observed-at (moment/iso-8601 (moment/->moment at-ms))
-   :readings (get captured (:agency station))})
-
-(defn- realtime-observation
-  "What the realtime service reports for STATION: nothing while its provider is
-   down or a scenario says it has none, the observation it stopped at if a
-   scenario says it stopped updating, and otherwise one observed now. STATION
-   is a station (pyregence.datatypes.station). ARRANGEMENT is the atom
-   `shared-arrangement` makes. CAPTURED is what `captured-readings` answers.
-   CLOCK, a pyregence.clock/IClock, says when now is."
-  [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured clock station]
-  (let [arranged     (arranged-for arrangement station)
-        for-provider (get @arrangement (provider-of station))]
-    (cond
-      (not-answering? for-provider)     (do (wait-for-release! for-provider)
-                                            nil)
-      (down? arrangement station)       nil
-      (= :no-observation arranged)      nil
-      (and (vector? arranged)
-           (= :stopped-updating
-              (first arranged)))        (observation-at captured station (second arranged))
-      :else                             (observation-at captured station (clock/now-ms clock)))))
-
-;; ARRANGEMENT is what scenarios arranged, shared by this stand-in and the
-;; stand-in ECCC, as `shared-arrangement` describes. CAPTURED is each agency's
-;; captured readings. CLOCK, a pyregence.clock/IClock, says when now is.
-(defrecord StandInRealtimeSource [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured clock]
-  source/ISource
-  (retrieve! [_ station]
-    (realtime-observation arrangement captured clock station)))
+  {:eccc "pyregence/test_support/captured/swob_realtime_8102848.json"
+   :nws  "pyregence/test_support/captured/nws_latest_observation_KSAC.json"})
 
 (defn shared-arrangement
   "Called once, at startup, by `pyregence.test-support.acceptance-main`, and
@@ -143,14 +71,7 @@
   []
   (atom {}))
 
-(defn realtime-source
-  "Called once, at startup, by `pyregence.test-support.acceptance-main`.
-   ARRANGEMENT is the atom `shared-arrangement` makes. CAPTURED is what
-   `captured-readings` answers. CLOCK is a pyregence.clock/IClock."
-  [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured clock]
-  (->StandInRealtimeSource arrangement captured clock))
-
-;;; ECCC over the wire, for the live sources
+;;; Over the wire, for the live sources
 
 (def ^:private captured-eccc
   "What ECCC's API and Datamart answered on 2026-12-04, as they answered: the
@@ -218,6 +139,23 @@
               (first arranged)))          (served (observed-at captured captured-realtime-at (moment/->moment (second arranged))))
       :else                               (served (observed-at captured captured-realtime-at (moment/->moment (clock/now-ms clock)))))))
 
+(def ^:private captured-nws-at "2026-11-30T20:34:00+00:00")
+
+(defn- nws-reply
+  "What the NWS answers for STATION-ID's latest observation: not served when a
+   scenario says the station has none, the observation it stopped at when it
+   stopped updating, and otherwise one observed now, as CLOCK, a
+   pyregence.clock/IClock, reckons it."
+  [^clojure.lang.Atom arrangement clock ^String station-id]
+  (let [arranged (arranged-for arrangement {:agency :nws :id station-id})
+        captured (slurp (io/resource (get captured-replies :nws)))]
+    (cond
+      (= :no-observation arranged)        not-served
+      (and (vector? arranged)
+           (= :stopped-updating
+              (first arranged)))          (served (observed-at captured captured-nws-at (moment/->moment (second arranged))))
+      :else                               (served (observed-at captured captured-nws-at (moment/->moment (clock/now-ms clock)))))))
+
 (defn- network-listing-reply
   "The Datamart's listing of the stations NETWORK filed today, or failing
    when a scenario says it cannot be listed."
@@ -239,6 +177,11 @@
    one station's latest observation: /collections/swob-realtime/items, the
    station named by the msc_id-value query parameter."
   #"/collections/swob-realtime/items")
+
+(def ^:private nws-latest-observation
+  "The NWS's latest observation of one station, e.g.
+   /stations/KSAC/observations/latest. Captures the station, KSAC."
+  #"/stations/([^/]+)/observations/latest")
 
 (def ^:private core-station-items
   "ECCC's swob-stations collection, as the SWOB-ML source asks it whether a
@@ -284,6 +227,9 @@
    as the weather service being unavailable."
   [^clojure.lang.Atom arrangement clock ^String path ^clojure.lang.IPersistentMap query]
   (condp re-matches path
+    nws-latest-observation
+    :>> (fn [[_ station-id]] (nws-reply arrangement clock station-id))
+
     realtime-items
     :>> (fn [_] (realtime-reply arrangement clock (get query "msc_id-value")))
 
@@ -311,17 +257,17 @@
 
     not-served))
 
-(defn- eccc-reply
-  "What ECCC answers for PATH with QUERY: failing while a scenario has taken it
-   down, nothing until released while it stops answering, and otherwise as
-   `route` says."
+(defn- reply
+  "What the agency serving PATH answers for it with QUERY: failing while a
+   scenario has taken it down, nothing until released while it stops
+   answering, and otherwise as `route` says."
   [^clojure.lang.Atom arrangement clock ^String path ^clojure.lang.IPersistentMap query]
-  (let [for-eccc (get @arrangement :eccc)]
+  (let [for-provider (get @arrangement (if (str/starts-with? path "/stations/") :nws :eccc))]
     (cond
-      (= :down for-eccc)         failing
-      (not-answering? for-eccc)  (do (wait-for-release! for-eccc)
-                                     failing)
-      :else                      (route arrangement clock path query))))
+      (= :down for-provider)        failing
+      (not-answering? for-provider) (do (wait-for-release! for-provider)
+                                        failing)
+      :else                         (route arrangement clock path query))))
 
 (defn- query-of
   "EXCHANGE's query parameters, a map of names to values."
@@ -344,11 +290,14 @@
     (do (.sendResponseHeaders exchange (int status) -1)
         (.close exchange))))
 
-(defn serve-eccc!
+(defonce ^:private served-arrangement
+  (atom nil))
+
+(defn serve!
   "Called once, at startup, by `pyregence.test-support.acceptance-main`:
-   serves ECCC's API and Datamart from what they answered on 2026-12-04, as
-   ARRANGEMENT says and CLOCK, a pyregence.clock/IClock, reckons the time, on
-   a local port, and answers with the base URI both are
+   serves ECCC's API and Datamart, and the NWS's latest observations, from what
+   they answered, as ARRANGEMENT says and CLOCK, a pyregence.clock/IClock, reckons the time, on
+   a local port, and answers with the base URI all three are
    reached at, e.g. \"http://127.0.0.1:41234\". Each request is answered on a
    thread of its own, so one that is never answered holds up no other."
   [^clojure.lang.Atom arrangement clock]
@@ -358,37 +307,27 @@
                                        (handle [_ exchange]
                                          (answer! exchange
                                                   (try
-                                                    (eccc-reply arrangement
-                                                                clock
-                                                                (.getPath (.getRequestURI exchange))
-                                                                (query-of exchange))
+                                                    (reply arrangement
+                                                           clock
+                                                           (.getPath (.getRequestURI exchange))
+                                                           (query-of exchange))
                                                     (catch Exception _
                                                       {:status 500}))))))
                  (.setExecutor (Executors/newCachedThreadPool))
                  (.start))]
+    (reset! served-arrangement arrangement)
     (str "http://127.0.0.1:" (.getPort (.getAddress server)))))
-
-(defn- installed
-  "The realtime stand-in the running system's registry holds for the National
-   Weather Service, ECCC's being served by the stand-in ECCC -- nil rather than
-   a throw when no root set a world, or the source is a live one. `installed?`
-   is asked precisely in order to find out."
-  []
-  (try
-    (let [source (source-registry/get-source (world/source-registry) source-type/nws-latest-observation)]
-      (when (instance? StandInRealtimeSource source) source))
-    (catch clojure.lang.ExceptionInfo _ nil)))
 
 (defn installed?
   "Whether this process was launched with stand-in weather services. The
    acceptance runner asks before it trusts a scenario; the alternative is a run
    that reaches ECCC and passes or fails on what it serves that day."
   []
-  (some? (installed)))
+  (some? @served-arrangement))
 
 (defn- arrange! [f & args]
-  (if-let [source (installed)]
-    (apply swap! (:arrangement source) f args)
+  (if-let [arrangement @served-arrangement]
+    (apply swap! arrangement f args)
     (throw (ex-info "This process was not launched with stand-in weather services" {}))))
 
 (defn has-no-realtime-observation-for!
