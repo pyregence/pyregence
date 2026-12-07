@@ -1,10 +1,7 @@
-(ns pyregence.archetypes.partner-networks.datamart-test
+(ns pyregence.weather-stations.partner-networks-test
   (:require [clojure.test                                :refer [deftest is]]
-            [pyregence.api.partner-networks              :as partner-networks]
-            [pyregence.archetypes.partner-networks       :as arch.partner-networks]
-            [pyregence.archetypes.partner-networks.datamart :as arch.partner-networks.datamart]
-            [pyregence.clock                             :as clock]
-            [pyregence.wiring                            :as wiring])
+            [pyregence.datatypes.moment                  :as moment]
+            [pyregence.weather-stations.partner-networks :as partner-networks])
   (:import [com.sun.net.httpserver HttpHandler HttpServer]
            [java.net InetSocketAddress]))
 
@@ -34,19 +31,10 @@
                                            (.write body reply))))))
                    (.start))]
     (try
-      (wiring/with-wiring
-        (reify
-          wiring/IWiring
-          (-partner-networks [_]
-            (arch.partner-networks.datamart/PartnerNetworks (str "http://127.0.0.1:" (.getPort (.getAddress datamart)))
-                                                            1000
-                                                            (reify
-                                                              clock/IClock
-                                                              (now-ms [_] 1796070600000)))))
-        (let [partner-networks (arch.partner-networks/=>PartnerNetworks)]
-          (partner-networks/refresh-networks! partner-networks)
-          (is (= #{"bc-forestry"}
-                 (partner-networks/networks-of partner-networks "1029")))))
+      (let [partner-networks (atom {})]
+        (partner-networks/refresh! partner-networks {:eccc-datamart-uri (str "http://127.0.0.1:" (.getPort (.getAddress datamart))) :request-timeout-ms 1000} (moment/->moment 1796070600000))
+        (is (= #{"bc-forestry"}
+               (get @partner-networks "1029"))))
       (finally
         (.stop datamart 0)))))
 
@@ -73,21 +61,12 @@
                                                  (.write body reply))))))))
                    (.start))]
     (try
-      (wiring/with-wiring
-        (reify
-          wiring/IWiring
-          (-partner-networks [_]
-            (arch.partner-networks.datamart/PartnerNetworks (str "http://127.0.0.1:" (.getPort (.getAddress datamart)))
-                                                            1000
-                                                            (reify
-                                                              clock/IClock
-                                                              (now-ms [_] 1796070600000)))))
-        (let [partner-networks (arch.partner-networks/=>PartnerNetworks)]
-          (partner-networks/refresh-networks! partner-networks)
-          (reset! down? true)
-          (partner-networks/refresh-networks! partner-networks)
-          (is (= #{"bc-forestry"}
-                 (partner-networks/networks-of partner-networks "1029")))))
+      (let [partner-networks (atom {})]
+        (partner-networks/refresh! partner-networks {:eccc-datamart-uri (str "http://127.0.0.1:" (.getPort (.getAddress datamart))) :request-timeout-ms 1000} (moment/->moment 1796070600000))
+        (reset! down? true)
+        (partner-networks/refresh! partner-networks {:eccc-datamart-uri (str "http://127.0.0.1:" (.getPort (.getAddress datamart))) :request-timeout-ms 1000} (moment/->moment 1796070600000))
+        (is (= #{"bc-forestry"}
+               (get @partner-networks "1029"))))
       (finally
         (.stop datamart 0)))))
 
@@ -119,20 +98,11 @@
                                                  (.write body reply))))))))
                    (.start))]
     (try
-      (wiring/with-wiring
-        (reify
-          wiring/IWiring
-          (-partner-networks [_]
-            (arch.partner-networks.datamart/PartnerNetworks (str "http://127.0.0.1:" (.getPort (.getAddress datamart)))
-                                                            1000
-                                                            (reify
-                                                              clock/IClock
-                                                              (now-ms [_] 1796070600000)))))
-        (let [partner-networks (arch.partner-networks/=>PartnerNetworks)]
-          (partner-networks/refresh-networks! partner-networks)
-          (reset! down? true)
-          (partner-networks/refresh-networks! partner-networks)
-          (is (= #{"bc-forestry"}
-                 (partner-networks/networks-of partner-networks "1029")))))
+      (let [partner-networks (atom {})]
+        (partner-networks/refresh! partner-networks {:eccc-datamart-uri (str "http://127.0.0.1:" (.getPort (.getAddress datamart))) :request-timeout-ms 1000} (moment/->moment 1796070600000))
+        (reset! down? true)
+        (partner-networks/refresh! partner-networks {:eccc-datamart-uri (str "http://127.0.0.1:" (.getPort (.getAddress datamart))) :request-timeout-ms 1000} (moment/->moment 1796070600000))
+        (is (= #{"bc-forestry"}
+               (get @partner-networks "1029"))))
       (finally
         (.stop datamart 0)))))

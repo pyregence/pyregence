@@ -1,10 +1,10 @@
 (ns pyregence.runtime.weather-stations
   "What triangulum calls when the page asks for the stations to put on its map."
-  (:require [pyregence.api.partner-networks      :as partner-networks]
-            [pyregence.datatypes.moment          :as moment]
+  (:require [pyregence.datatypes.moment          :as moment]
             [pyregence.clock                     :as clock]
             [pyregence.runtime.world             :as world]
             [pyregence.weather-stations.catalogue :as catalogue]
+            [pyregence.weather-stations.partner-networks :as partner-networks]
             [pyregence.weather-stations.sources  :as sources]))
 
 (def ^:private property-keys
@@ -185,8 +185,7 @@
 
 (defn refresh-weather-stations!
   "Read again every station the agencies at SERVICES list, into CATALOGUE, and
-   which networks file which partner stations, into PARTNER-NETWORKS, an
-   IPartnerNetworks."
+   which networks file which partner stations, into PARTNER-NETWORKS."
   [services catalogue partner-networks]
   (catalogue/refresh! catalogue services)
-  (partner-networks/refresh-networks! partner-networks))
+  (partner-networks/refresh! partner-networks services (now-on (clock/clock))))

@@ -1,10 +1,10 @@
 (ns pyregence.runtime.weather-stations-test
   (:require [clojure.test                                     :refer [deftest is]]
-            [pyregence.api.partner-networks                   :as partner-networks]
             [pyregence.clock                                  :as clock]
             [pyregence.datatypes.moment                       :as moment]
             [pyregence.runtime.weather-stations               :as weather-stations]
-            [pyregence.weather-stations.catalogue             :as catalogue]))
+            [pyregence.weather-stations.catalogue             :as catalogue]
+            [pyregence.weather-stations.partner-networks      :as partner-networks]))
 
 (deftest the-page-is-sent-each-canadian-station-in-the-catalogue
   (is (= {:type     "FeatureCollection"
@@ -75,12 +75,8 @@
 
 (deftest refreshing-the-weather-stations-reads-the-catalogue-and-the-partner-networks-again
   (let [refreshed (atom #{})]
-    (with-redefs [catalogue/refresh! (fn [_ _] (swap! refreshed conj :station-catalogue))]
-      (weather-stations/refresh-weather-stations!
-       {}
-       (atom {})
-       (reify
-         partner-networks/IPartnerNetworks
-         (refresh-networks! [_]
-           (swap! refreshed conj :partner-networks)))))
+    (with-redefs [clock/clock               (constantly (reify clock/IClock (now-ms [_] 1796070600000)))
+                  catalogue/refresh!        (fn [_ _] (swap! refreshed conj :station-catalogue))
+                  partner-networks/refresh! (fn [_ _ _] (swap! refreshed conj :partner-networks))]
+      (weather-stations/refresh-weather-stations! {} (atom {}) (atom {})))
     (is (= #{:station-catalogue :partner-networks} @refreshed))))

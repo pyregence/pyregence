@@ -2,7 +2,6 @@
   (:require [clojure.data.json                  :as json]
             [clojure.string                     :as str]
             [clojure.test                       :refer [deftest is]]
-            [pyregence.api.partner-networks     :as partner-networks]
             [pyregence.datatypes.moment         :as moment]
             [pyregence.weather-stations.sources :as sources])
   (:import [com.sun.net.httpserver HttpHandler HttpServer]
@@ -256,9 +255,7 @@
               :readings {:air-temperature   {:value 6.8 :unit "°C"}
                          :relative-humidity {:value 100 :unit "%"}}}
              (sources/swob-ml {:eccc-api-uri uri :eccc-datamart-uri uri :request-timeout-ms 1000}
-                              (reify
-                                partner-networks/IPartnerNetworks
-                                (networks-of [_ _station-directory] #{}))
+                              (atom {})
                               {:agency :eccc :id "8102848"}
                               (moment/->moment 1796070600000))))
       (finally
@@ -324,10 +321,7 @@
               :readings {:air-temperature   {:value -3.2 :unit "°C"}
                          :relative-humidity {:value 88 :unit "%"}}}
              (sources/swob-ml {:eccc-api-uri uri :eccc-datamart-uri uri :request-timeout-ms 1000}
-                              (reify
-                                partner-networks/IPartnerNetworks
-                                (networks-of [_ station-directory]
-                                  (get {"1029" #{"bc-forestry"}} station-directory #{})))
+                              (atom {"1029" #{"bc-forestry"}})
                               {:agency :eccc :id "BC_WMB_1029"}
                               (moment/->moment 1796070600000))))
       (finally
@@ -392,10 +386,7 @@
               :readings {:air-temperature   {:value -3.2 :unit "°C"}
                          :relative-humidity {:value 88 :unit "%"}}}
              (sources/swob-ml {:eccc-api-uri uri :eccc-datamart-uri uri :request-timeout-ms 1000}
-                              (reify
-                                partner-networks/IPartnerNetworks
-                                (networks-of [_ station-directory]
-                                  (get {"1029" #{"bc-forestry"}} station-directory #{})))
+                              (atom {"1029" #{"bc-forestry"}})
                               {:agency :eccc :id "BC_WMB_1029"}
                               (moment/->moment 1796085000000))))
       (finally
@@ -456,10 +447,7 @@
         uri  (str "http://127.0.0.1:" (.getPort (.getAddress eccc)))]
     (try
       (is (nil? (sources/swob-ml {:eccc-api-uri uri :eccc-datamart-uri uri :request-timeout-ms 1000}
-                                 (reify
-                                   partner-networks/IPartnerNetworks
-                                   (networks-of [_ station-directory]
-                                     (get {} station-directory #{})))
+                                 (atom {})
                                  {:agency :eccc :id "BC_WMB_1029"}
                                  (moment/->moment 1796070600000))))
       (finally
@@ -471,9 +459,7 @@
         uri  (str "http://127.0.0.1:" (.getPort (.getAddress eccc)))]
     (.stop eccc 0)
     (is (nil? (sources/swob-ml {:eccc-api-uri uri :eccc-datamart-uri uri :request-timeout-ms 1000}
-                               (reify
-                                 partner-networks/IPartnerNetworks
-                                 (networks-of [_ _station-directory] #{}))
+                               (atom {})
                                {:agency :eccc :id "8102848"}
                                (moment/->moment 1796070600000))))))
 
@@ -505,9 +491,7 @@
         uri      (str "http://127.0.0.1:" (.getPort (.getAddress eccc)))]
     (try
       (do (sources/swob-ml {:eccc-api-uri uri :eccc-datamart-uri uri :request-timeout-ms 1000}
-                           (reify
-                             partner-networks/IPartnerNetworks
-                             (networks-of [_ _station-directory] #{}))
+                           (atom {})
                            {:agency :eccc :id "8102848"}
                            (moment/->moment 1796070600000))
           (is (= "(pyrecast.org, support@sig-gis.com)" @asked-by)))

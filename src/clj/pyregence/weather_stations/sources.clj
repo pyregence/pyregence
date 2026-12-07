@@ -11,7 +11,6 @@
   (:require [clj-http.client                     :as client]
             [clojure.data.json                   :as json]
             [clojure.string                      :as str]
-            [pyregence.api.partner-networks      :as partner-networks]
             [pyregence.datatypes.moment          :as moment]
             [pyregence.weather-stations.readings :as readings])
   (:import [java.io IOException]))
@@ -100,7 +99,8 @@
 (defn- station-file-urls
   "Where STATION's latest SWOB-ML file may be, in the order to try them: a
    core station's one file in latest/, or a partner station's files for the
-   last hours in each network PARTNER-NETWORKS knows it under."
+   last hours in each network PARTNER-NETWORKS, as
+   `pyregence.weather-stations.partner-networks` learns them, knows it under."
   [{:keys [eccc-datamart-uri] :as services} partner-networks station now]
   (if-let [core-station (listed-station services "swob-stations" station)]
     [(str eccc-datamart-uri "/today/observations/swob-ml/latest/"
@@ -108,7 +108,7 @@
     (when-let [partner-station (listed-station services "swob-partner-stations" station)]
       (for [hours-ago (range hours-tried)
             :let      [hour (moment/hours-before (moment/start-of-hour now) hours-ago)]
-            network   (sort (partner-networks/networks-of partner-networks (station-directory partner-station)))]
+            network   (sort (get @partner-networks (station-directory partner-station)))]
         (partner-file-url eccc-datamart-uri partner-station network hour)))))
 
 (defn swob-ml

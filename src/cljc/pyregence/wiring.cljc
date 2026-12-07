@@ -20,11 +20,7 @@
     "The directory answering for A-SESSION.")
 
   (-session-activity [wiring]
-    "The activity shared by every tab in this browser session.")
-
-  (-partner-networks [wiring]
-    "Which of ECCC's partner networks publishes each partner station's files.
-     Answers with an IPartnerNetworks (pyregence.api.partner-networks)."))
+    "The activity shared by every tab in this browser session."))
 
 #?(:cljs
    ;; No fields: nothing is assembled here, so there is nothing to hold. Which

@@ -1,7 +1,6 @@
 (ns pyregence.cli
   (:gen-class)
   (:require
-   [pyregence.archetypes.partner-networks.datamart             :as arch.partner-networks.datamart]
    [pyregence.clock                                            :as clock]
    [pyregence.runtime.world                                    :as world]
    [pyregence.sentry                                           :as sentry]
@@ -22,17 +21,15 @@
 
 (defn weather-station-world
   "Everything the weather stations reach in production, from where each agency
-   publishes in WEATHER-SERVICES, the hour read from CLOCK, a
-   pyregence.clock/IClock. WEATHER-SERVICES has the shape of
+   publishes in WEATHER-SERVICES, with an empty catalogue and partner networks
+   for the first refresh to fill. WEATHER-SERVICES has the shape of
    `published-weather-services`: :eccc-api-uri, ECCC's API root, such as
    \"https://api.weather.gc.ca\"; :eccc-datamart-uri, ECCC's Datamart root,
    such as \"https://dd.weather.gc.ca\"; :nws-api-uri, the NWS's API root, such
    as \"https://api.weather.gov\"; and :request-timeout-ms, a whole number of
    milliseconds, such as 10000."
-  [{:keys [eccc-datamart-uri request-timeout-ms] :as weather-services} clock]
-  (world/->World weather-services
-                 (atom {})
-                 (arch.partner-networks.datamart/PartnerNetworks eccc-datamart-uri request-timeout-ms clock)))
+  [weather-services]
+  (world/->World weather-services (atom {}) (atom {})))
 
 (defn run
   "The dispatch, with no opinion about what this process was composed out of.
@@ -72,6 +69,6 @@
     (sentry/init!)
     (-> published-weather-services
         (merge (get-config :pyregence.weather-stations/weather-services))
-        (weather-station-world system-clock)
+        weather-station-world
         world/set-world!))
   (run args))

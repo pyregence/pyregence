@@ -12,8 +12,7 @@
    namespace and no production launch can name it -- see
    `pyregence.packaging-test`, which reads deps.edn and says so."
   (:gen-class)
-  (:require [pyregence.archetypes.partner-networks.datamart :as arch.partner-networks.datamart]
-            [pyregence.cli                                    :as cli]
+  (:require [pyregence.cli                                    :as cli]
             [pyregence.clock                                  :as clock]
             [pyregence.runtime.world                          :as world]
             [pyregence.test-support.advanceable-clock         :as advanceable]
@@ -39,5 +38,5 @@
                      :nws-api-uri        uri
                      :request-timeout-ms request-timeout-ms}
                     (atom {:stand-in stand-in/station-listings})
-                    (arch.partner-networks.datamart/PartnerNetworks uri request-timeout-ms its-clock))))
+                    (atom {}))))
   (cli/run args))
