@@ -8,6 +8,7 @@
             [pyregence.archetypes.source-registry.in-memory   :as arch.source-registry.in-memory]
             [pyregence.archetypes.station-catalogue           :as arch.station-catalogue]
             [pyregence.archetypes.station-catalogue.in-memory :as arch.station-catalogue.in-memory]
+            [pyregence.clock                                  :as clock]
             [pyregence.datatypes.agency                       :as agency]
             [pyregence.datatypes.moment                       :as moment]
             [pyregence.datatypes.observation                  :as observation]
@@ -152,6 +153,10 @@
                                :relative-humidity {:value 100 :unit unit/percent}}}
          (weather-stations/latest-observation-for-the-page
           (reify
+            clock/IClock
+            (now-ms [_]
+              1796070600000))
+          (reify
             source/ISource
             (retrieve! [_ _station]
               (observation/->observation "2026-11-06T17:00:00.000Z"
@@ -163,10 +168,24 @@
   (is (= {:observation-status "service-unavailable"}
          (weather-stations/latest-observation-for-the-page
           (reify
+            clock/IClock
+            (now-ms [_]
+              1796070600000))
+          (reify
             source/ISource
             (retrieve! [_ _station]
               observation/unavailable))
           (station/->station agency/environment-canada "8102848")))))
+
+(deftest an-observation-asked-for-has-not-missed-its-deadline-before-it-passes
+  (is (not (weather-stations/deadline-passed? (moment/->moment 1796070600000)
+                                              (moment/->moment (+ 1796070600000 10000))
+                                              15000))))
+
+(deftest an-observation-asked-for-has-missed-its-deadline-once-it-passes
+  (is (weather-stations/deadline-passed? (moment/->moment 1796070600000)
+                                         (moment/->moment (+ 1796070600000 16000))
+                                         15000)))
 
 (deftest refreshing-the-weather-stations-reads-the-catalogue-and-the-partner-networks-again
   (let [refreshed (atom #{})]
