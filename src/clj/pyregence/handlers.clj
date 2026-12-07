@@ -88,7 +88,7 @@
       :member))
 
 (defn- current-subscription-tier
-  "Current subscription tier from DB, falling back to session, then :tier0-guest."
+  "Current subscription tier from DB, falling back to session, then :community."
   [session]
   (or (try
         (when-let [org-id (:organization-id session)]
