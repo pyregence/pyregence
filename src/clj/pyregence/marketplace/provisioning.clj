@@ -6,11 +6,13 @@
 
 (def plan-id->tier
   "Maps GCP Marketplace plan IDs to subscription_tier values."
-  {"basic"               "community"
-   "business-plan"       "small_utility"
-   "business-plan-P1Y"   "mid_range_utility" ;; TODO should this be small_utility or mid_range_utility
-   "enterprise-plan"     "enterprise"
-   "enterprise-plan-P1Y" "enterprise"})
+  {"community"               "community"
+   "small-utility"           "small_utility"
+   "small-utility-P1Y"       "small_utility"
+   "mid-range-utility"       "mid_range_utility"
+   "mid-range-utility-P1Y"   "mid_range_utility"
+   "enterprise-plan"         "enterprise"
+   "enterprise-plan-P1Y"     "enterprise"})
 
 (def ^{:doc "Subscription tier used when a plan-id is unknown."}
   default-tier "community")
