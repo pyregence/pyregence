@@ -147,11 +147,66 @@
    :observed-at        (observation/observed-at observation)
    :readings           (update-vals (observation/readings observation) as-sent)})
 
+(defn deadline-passed?
+  "Whether, at NOW, an observation asked for at ASKED has missed its
+   deadline, DEADLINE-MS, a long count of milliseconds. NOW and ASKED are
+   moments (pyregence.datatypes.moment)."
+  [asked now ^long deadline-ms]
+  (not (moment/no-older-than? asked now deadline-ms)))
+
+(def ^:private observation-deadline-ms
+  "How long, on PyreCast's clock, a click waits for its station's sources
+   before the page is told the weather service is unavailable."
+  15000)
+
+(def ^:private tick-ms
+  "How often, in milliseconds, a waiting click asks PyreCast's clock whether
+   its deadline has passed."
+  100)
+
+(def ^:private still-asking
+  "Stands in for the answer of a lookup that has not finished."
+  ::still-asking)
+
+(defn- answered?
+  "Whether ANSWER, what a lookup gave or `still-asking`, is the lookup's."
+  [answer]
+  (not= still-asking answer))
+
+(defn- now-on
+  "The present, as CLOCK, a pyregence.clock/IClock, reckons it."
+  [clock]
+  (moment/->moment (clock/now-ms clock)))
+
+(defn- retrieved-by-the-deadline!
+  "What SOURCE, an ISource, reports for STATION, a station
+   (pyregence.datatypes.station), or unavailable once the deadline has passed
+   on CLOCK, a pyregence.clock/IClock, without an answer. The lookup is
+   cancelled then, which frees the request thread; a request it has open still
+   runs to its own timeout."
+  [clock source station]
+  (let [asked  (now-on clock)
+        lookup (future (source/retrieve! source station))]
+    (loop []
+      (let [answer (deref lookup tick-ms still-asking)]
+        (cond
+          (answered? answer)
+          answer
+
+          (deadline-passed? asked (now-on clock) observation-deadline-ms)
+          (do (future-cancel lookup)
+              observation/unavailable)
+
+          :else
+          (recur))))))
+
 (defn latest-observation-for-the-page
   "What SOURCE, an ISource, reports for STATION, a station
-   (pyregence.datatypes.station), as the Weather Station Tool shows it."
-  [source station]
-  (let [observation (source/retrieve! source station)]
+   (pyregence.datatypes.station), as the Weather Station Tool shows it: the
+   weather service is unavailable if SOURCE has not answered by the deadline,
+   as CLOCK, a pyregence.clock/IClock, reckons it."
+  [clock source station]
+  (let [observation (retrieved-by-the-deadline! clock source station)]
     (if (observation/observed? observation)
       (observed-for-the-page observation)
       {:observation-status service-unavailable})))
@@ -172,8 +227,10 @@
      {:stationIdentifier \"KSAC\" :name \"Sacramento Executive Airport\"
       :longitude -121.49 :latitude 38.51}"
   [_ ^clojure.lang.IPersistentMap properties]
-  (let [station (station-sent-by-the-page properties)]
-    (latest-observation-for-the-page (station-sources (world/source-registry) station (moment/->moment (clock/now)))
+  (let [clock   (clock/clock)
+        station (station-sent-by-the-page properties)]
+    (latest-observation-for-the-page clock
+                                     (station-sources (world/source-registry) station (now-on clock))
                                      station)))
 
 (defn refresh-weather-stations!
