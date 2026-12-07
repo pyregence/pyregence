@@ -9,7 +9,6 @@
   (:require [clojure.data.json                   :as json]
             [clojure.java.io                     :as io]
             [clojure.string                      :as str]
-            [pyregence.api.observation-normalizer :as observation-normalizer]
             [pyregence.api.source                :as source]
             [pyregence.api.source-registry       :as source-registry]
             [pyregence.clock                     :as clock]
@@ -19,7 +18,8 @@
             [pyregence.datatypes.source-type     :as source-type]
             [pyregence.datatypes.station         :as station]
             [pyregence.datatypes.station-listing :as station-listing]
-            [pyregence.runtime.world             :as world])
+            [pyregence.runtime.world             :as world]
+            [pyregence.weather-stations.readings :as readings])
   (:import [com.sun.net.httpserver HttpExchange HttpHandler HttpServer]
            [java.net InetSocketAddress URLDecoder]
            [java.util.concurrent Executors]))
@@ -91,17 +91,14 @@
 
 (defn captured-readings
   "Called once, at startup, by `pyregence.test-support.acceptance-main`: the
-   readings of each agency's captured reply, read by OBSERVATION-NORMALIZER, an
-   IObservationNormalizer, as a live source would read them. Answers with a map
-   from each agency (pyregence.datatypes.agency) to its readings, each a
-   quantity (pyregence.datatypes.quantity) under the reading it is, such as
-   :air-temperature."
-  [observation-normalizer]
-  (update-vals captured-replies
-               (fn [captured-reply]
-                 (->> (slurp (io/resource captured-reply))
-                      (observation-normalizer/normalize observation-normalizer)
-                      observation/readings))))
+   readings of each agency's captured reply, read as a live source would read
+   them. Answers with a map from each agency (pyregence.datatypes.agency) to
+   its readings."
+  []
+  {agency/environment-canada       (-> (get captured-replies agency/environment-canada) io/resource slurp
+                                       readings/swob-realtime observation/readings)
+   agency/national-weather-service (-> (get captured-replies agency/national-weather-service) io/resource slurp
+                                       readings/nws-latest observation/readings)})
 
 (defn- observation-at
   "The readings captured from STATION's agency, as observed at AT-MS, a long

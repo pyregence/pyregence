@@ -3,17 +3,11 @@
             [clojure.string                                       :as str]
             [clojure.test                                         :refer [deftest is use-fixtures]]
             [pyregence.api.source                                 :as source]
-            [pyregence.archetypes.observation-normalizer          :as arch.observation-normalizer]
-            [pyregence.archetypes.observation-normalizer.registry :as arch.observation-normalizer.registry]
             [pyregence.archetypes.source                          :as arch.source]
             [pyregence.archetypes.source.swob-realtime            :as arch.source.swob-realtime]
-            [pyregence.archetypes.unit-normalizer                 :as arch.unit-normalizer]
-            [pyregence.archetypes.unit-normalizer.registry        :as arch.unit-normalizer.registry]
             [pyregence.datatypes.agency                           :as agency]
             [pyregence.datatypes.observation                      :as observation]
-            [pyregence.datatypes.quantity                         :as quantity]
             [pyregence.datatypes.station                          :as station]
-            [pyregence.datatypes.unit                             :as unit]
             [pyregence.wiring                                     :as wiring])
   (:import [com.sun.net.httpserver HttpHandler HttpServer]
            [java.net InetSocketAddress]))
@@ -22,12 +16,8 @@
                       (wiring/with-wiring
                         (reify
                           wiring/IWiring
-                          (-source [_ uri timeout-ms observation-normalizer]
-                            (arch.source.swob-realtime/Source uri timeout-ms observation-normalizer))
-                          (-observation-normalizer [_ unit-normalizer]
-                            (arch.observation-normalizer.registry/ObservationNormalizer unit-normalizer))
-                          (-unit-normalizer [_]
-                            (arch.unit-normalizer.registry/UnitNormalizer)))
+                          (-source [_ uri timeout-ms]
+                            (arch.source.swob-realtime/Source uri timeout-ms)))
                         (f))))
 
 (deftest a-station-is-observed-as-ecccs-realtime-collection-last-published-it
@@ -77,11 +67,10 @@
                        (.start))]
     (try
       (is (= (observation/->observation "2026-11-06T17:00:00.000Z"
-                                        {:air-temperature   (quantity/->quantity 15.1 unit/degrees-celsius)
-                                         :relative-humidity (quantity/->quantity 100 unit/percent)})
+                                        {:air-temperature   {:value 15.1 :unit "°C"}
+                                         :relative-humidity {:value 100 :unit "%"}})
              (source/retrieve! (arch.source/=>Source (str "http://127.0.0.1:" (.getPort (.getAddress eccc)))
-                                                     1000
-                                                     (arch.observation-normalizer/=>ObservationNormalizer (arch.unit-normalizer/=>UnitNormalizer)))
+                                                     1000)
                                (station/->station agency/environment-canada "8102848"))))
       (finally
         (.stop eccc 0)))))
@@ -107,8 +96,7 @@
                 (.start))]
     (try
       (source/retrieve! (arch.source/=>Source (str "http://127.0.0.1:" (.getPort (.getAddress eccc)))
-                                              1000
-                                              (arch.observation-normalizer/=>ObservationNormalizer (arch.unit-normalizer/=>UnitNormalizer)))
+                                              1000)
                         (station/->station agency/environment-canada "8102848"))
       (is (= "1" (get @asked "limit")))
       (finally
@@ -126,8 +114,7 @@
     (try
       (is (= observation/unavailable
              (source/retrieve! (arch.source/=>Source (str "http://127.0.0.1:" (.getPort (.getAddress eccc)))
-                                                     1000
-                                                     (arch.observation-normalizer/=>ObservationNormalizer (arch.unit-normalizer/=>UnitNormalizer)))
+                                                     1000)
                                (station/->station agency/environment-canada "8102848"))))
       (finally
         (.stop eccc 0)))))
@@ -139,8 +126,7 @@
     (.stop eccc 0)
     (is (= observation/unavailable
            (source/retrieve! (arch.source/=>Source uri
-                                                   1000
-                                                   (arch.observation-normalizer/=>ObservationNormalizer (arch.unit-normalizer/=>UnitNormalizer)))
+                                                   1000)
                              (station/->station agency/environment-canada "8102848"))))))
 
 (deftest ecccs-realtime-collection-is-told-who-is-asking
@@ -157,8 +143,7 @@
                    (.start))]
     (try
       (source/retrieve! (arch.source/=>Source (str "http://127.0.0.1:" (.getPort (.getAddress eccc)))
-                                              1000
-                                              (arch.observation-normalizer/=>ObservationNormalizer (arch.unit-normalizer/=>UnitNormalizer)))
+                                              1000)
                         (station/->station agency/environment-canada "8102848"))
       (is (= "(pyrecast.org, support@sig-gis.com)" @asked-by))
       (finally

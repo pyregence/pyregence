@@ -2,10 +2,8 @@
   "What a weather station reported at one moment."
   (:require [pyregence.datatypes.moment :as moment]))
 
-(defrecord ^{:doc "READINGS, a map of each reading's Keyword to its quantity
-                   (pyregence.datatypes.quantity), such as
-                   {:air-temperature
-                    (quantity/->quantity 15.1 unit/degrees-celsius)}, a
+(defrecord ^{:doc "READINGS, a map of each reading's Keyword to its value and
+                   unit, such as {:air-temperature {:value 15.1 :unit \"°C\"}}, a
                    station took at OBSERVED-AT, a String in ISO 8601 with an
                    offset as the agency wrote it, e.g.
                    \"2026-11-06T17:00:00.000Z\" or
@@ -18,9 +16,8 @@
   NoObservation [^clojure.lang.Keyword reason])
 
 (defn ->observation
-  "READINGS, a map of each reading's Keyword to its quantity
-   (pyregence.datatypes.quantity), such as
-   {:air-temperature (quantity/->quantity 15.1 unit/degrees-celsius)}, a
+  "READINGS, a map of each reading's Keyword to its value and unit,
+   such as {:air-temperature {:value 15.1 :unit \"°C\"}}, a
    station took at OBSERVED-AT, a String in ISO 8601 with an offset as the
    agency wrote it, e.g. \"2026-11-06T17:00:00.000Z\" or
    \"2026-11-09T21:10:00+00:00\"."
@@ -65,7 +62,7 @@
   (moment/no-older-than? (observed-moment observation) now max-age-ms))
 
 (defn readings
-  "OBSERVATION's readings, each a quantity under the reading it is,
+  "OBSERVATION's readings, each a value and unit under the reading it is,
    OBSERVATION being an observation (pyregence.datatypes.observation)."
   [observation]
   (:readings observation))

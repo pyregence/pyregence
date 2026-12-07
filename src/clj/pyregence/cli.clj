@@ -2,7 +2,6 @@
   (:gen-class)
   (:require
    [pyregence.api.source-registry                              :as source-registry]
-   [pyregence.archetypes.observation-normalizer                :refer [=>ObservationNormalizer]]
    [pyregence.archetypes.partner-networks.datamart             :as arch.partner-networks.datamart]
    [pyregence.archetypes.source-registry                       :refer [=>SourceRegistry]]
    [pyregence.archetypes.source.nws-latest-observation         :as arch.source.nws-latest-observation]
@@ -11,7 +10,6 @@
    [pyregence.archetypes.station-catalogue.over-the-wire       :as arch.station-catalogue.over-the-wire]
    [pyregence.archetypes.station-list-parser.environment-canada :as arch.station-list-parser.environment-canada]
    [pyregence.archetypes.station-list-parser.national-weather-service :as arch.station-list-parser.national-weather-service]
-   [pyregence.archetypes.unit-normalizer                       :refer [=>UnitNormalizer]]
    [pyregence.clock                                            :as clock]
    [pyregence.datatypes.source-type                            :as source-type]
    [pyregence.datatypes.station-list                           :as station-list]
@@ -64,27 +62,25 @@
   "Everything the weather stations reach in production, from where each agency
    publishes in WEATHER-SERVICES, the hour read from CLOCK, a
    pyregence.clock/IClock. Called inside the server wiring, since the
-   normalizers are built through it. WEATHER-SERVICES has the shape of
+   source registry is built through it. WEATHER-SERVICES has the shape of
    `published-weather-services`: :eccc-api-uri, ECCC's API root, such as
    \"https://api.weather.gc.ca\"; :eccc-datamart-uri, ECCC's Datamart root,
    such as \"https://dd.weather.gc.ca\"; :nws-api-uri, the NWS's API root, such
    as \"https://api.weather.gov\"; and :request-timeout-ms, a whole number of
    milliseconds, such as 10000."
   [{:keys [eccc-api-uri eccc-datamart-uri nws-api-uri request-timeout-ms] :as weather-services} clock]
-  (let [observation-normalizer (=>ObservationNormalizer (=>UnitNormalizer))
-        partner-networks       (arch.partner-networks.datamart/PartnerNetworks eccc-datamart-uri request-timeout-ms clock)]
+  (let [partner-networks (arch.partner-networks.datamart/PartnerNetworks eccc-datamart-uri request-timeout-ms clock)]
     (world/->World (-> (=>SourceRegistry)
                        (source-registry/register! source-type/swob-realtime
-                                                  (arch.source.swob-realtime/Source eccc-api-uri request-timeout-ms observation-normalizer))
+                                                  (arch.source.swob-realtime/Source eccc-api-uri request-timeout-ms))
                        (source-registry/register! source-type/swob-ml
                                                   (arch.source.swob-ml/Source eccc-api-uri
                                                                               eccc-datamart-uri
                                                                               request-timeout-ms
-                                                                              observation-normalizer
                                                                               partner-networks
                                                                               clock))
                        (source-registry/register! source-type/nws-latest-observation
-                                                  (arch.source.nws-latest-observation/Source nws-api-uri request-timeout-ms observation-normalizer)))
+                                                  (arch.source.nws-latest-observation/Source nws-api-uri request-timeout-ms)))
                    (arch.station-catalogue.over-the-wire/StationCatalogue (station-lists weather-services) request-timeout-ms)
                    partner-networks)))
 

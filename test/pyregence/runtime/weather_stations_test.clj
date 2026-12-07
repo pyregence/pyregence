@@ -12,11 +12,9 @@
             [pyregence.datatypes.agency                       :as agency]
             [pyregence.datatypes.moment                       :as moment]
             [pyregence.datatypes.observation                  :as observation]
-            [pyregence.datatypes.quantity                     :as quantity]
             [pyregence.datatypes.source-type                  :as source-type]
             [pyregence.datatypes.station                      :as station]
             [pyregence.datatypes.station-listing              :as station-listing]
-            [pyregence.datatypes.unit                         :as unit]
             [pyregence.runtime.weather-stations               :as weather-stations]
             [pyregence.wiring                                 :as wiring]))
 
@@ -79,7 +77,7 @@
       (-source-registry [_]
         (arch.source-registry.in-memory/SourceRegistry)))
     (let [from-the-station-file (observation/->observation "2026-11-06T17:00:00.000Z"
-                                                           {:air-temperature (quantity/->quantity 15.1 unit/degrees-celsius)})
+                                                           {:air-temperature {:value 15.1 :unit "°C"}})
           mechanic-settlement   (station/->station agency/environment-canada "8102848")
           source-registry       (-> (arch.source-registry/=>SourceRegistry)
                                     (source-registry/register! source-type/swob-realtime
@@ -105,7 +103,7 @@
       (-source-registry [_]
         (arch.source-registry.in-memory/SourceRegistry)))
     (let [from-the-station-file (observation/->observation "2026-11-06T16:00:00Z"
-                                                           {:air-temperature (quantity/->quantity 15.1 unit/degrees-celsius)})
+                                                           {:air-temperature {:value 15.1 :unit "°C"}})
           shearwater            (station/->station agency/environment-canada "8205090")
           source-registry       (-> (arch.source-registry/=>SourceRegistry)
                                     (source-registry/register! source-type/swob-realtime
@@ -113,7 +111,7 @@
                                                                  source/ISource
                                                                  (retrieve! [_ _station]
                                                                    (observation/->observation "2026-11-03T16:00:00Z"
-                                                                                              {:air-temperature (quantity/->quantity 9.0 unit/degrees-celsius)}))))
+                                                                                              {:air-temperature {:value 9.0 :unit "°C"}}))))
                                     (source-registry/register! source-type/swob-ml
                                                                (reify
                                                                  source/ISource
@@ -132,7 +130,7 @@
       (-source-registry [_]
         (arch.source-registry.in-memory/SourceRegistry)))
     (let [from-the-nws         (observation/->observation "2026-11-06T17:00:00.000Z"
-                                                          {:air-temperature (quantity/->quantity 15.1 unit/degrees-celsius)})
+                                                          {:air-temperature {:value 15.1 :unit "°C"}})
           sacramento-executive (station/->station agency/national-weather-service "KSAC")
           source-registry      (-> (arch.source-registry/=>SourceRegistry)
                                    (source-registry/register! source-type/nws-latest-observation
@@ -149,8 +147,8 @@
 (deftest a-station-observation-is-sent-to-the-page-with-when-and-what-it-observed
   (is (= {:observation-status "observed"
           :observed-at        "2026-11-06T17:00:00.000Z"
-          :readings           {:air-temperature   {:value 15.1 :unit unit/degrees-celsius}
-                               :relative-humidity {:value 100 :unit unit/percent}}}
+          :readings           {:air-temperature   {:value 15.1 :unit "°C"}
+                               :relative-humidity {:value 100 :unit "%"}}}
          (weather-stations/latest-observation-for-the-page
           (reify
             clock/IClock
@@ -160,8 +158,8 @@
             source/ISource
             (retrieve! [_ _station]
               (observation/->observation "2026-11-06T17:00:00.000Z"
-                                         {:air-temperature   (quantity/->quantity 15.1 unit/degrees-celsius)
-                                          :relative-humidity (quantity/->quantity 100 unit/percent)})))
+                                         {:air-temperature   {:value 15.1 :unit "°C"}
+                                          :relative-humidity {:value 100 :unit "%"}})))
           (station/->station agency/environment-canada "8102848")))))
 
 (deftest a-station-whose-weather-service-is-down-is-sent-to-the-page-as-unavailable

@@ -8,7 +8,6 @@
             [pyregence.datatypes.agency          :as agency]
             [pyregence.datatypes.moment          :as moment]
             [pyregence.datatypes.observation     :as observation]
-            [pyregence.datatypes.quantity        :as quantity]
             [pyregence.datatypes.source-type     :as source-type]
             [pyregence.datatypes.strategy        :as strategy]
             [pyregence.datatypes.station         :as station]
@@ -133,19 +132,13 @@
    answered."
   "service-unavailable")
 
-(defn- as-sent
-  "QUANTITY, a quantity (pyregence.datatypes.quantity), as the page reads it."
-  [quantity]
-  {:value (quantity/value quantity)
-   :unit  (quantity/unit quantity)})
-
 (defn- observed-for-the-page
   "OBSERVATION, an observation (pyregence.datatypes.observation), as the
    Weather Station Tool shows it."
   [observation]
   {:observation-status observed
    :observed-at        (observation/observed-at observation)
-   :readings           (update-vals (observation/readings observation) as-sent)})
+   :readings           (observation/readings observation)})
 
 (defn deadline-passed?
   "Whether, at NOW, an observation asked for at ASKED has missed its

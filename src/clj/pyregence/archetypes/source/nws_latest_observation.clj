@@ -2,7 +2,7 @@
   "The National Weather Service's latest observation of a station, as
    api.weather.gov serves it: one station per request."
   (:require [clj-http.client                      :as client]
-            [pyregence.api.observation-normalizer :as observation-normalizer]
+            [pyregence.weather-stations.readings  :as readings]
             [pyregence.api.source                 :as source]
             [pyregence.datatypes.observation      :as observation]
             [pyregence.datatypes.station          :as station])
@@ -50,28 +50,24 @@
   (= 200 (:status response)))
 
 (defn- observation-in
-  "The observation RESPONSE, a clj-http response, serves, read by
-   OBSERVATION-NORMALIZER, an IObservationNormalizer
-   (pyregence.api.observation-normalizer), or unavailable when it serves
-   none. Read here: :status, 200 when served, and :body, a String holding
-   one GeoJSON Feature whose properties are the observation."
-  [observation-normalizer ^clojure.lang.IPersistentMap response]
+  "The observation RESPONSE, a clj-http response, serves, or unavailable when
+   it serves none."
+  [^clojure.lang.IPersistentMap response]
   (if (served? response)
-    (observation-normalizer/normalize observation-normalizer (:body response))
+    (readings/nws-latest (:body response))
     observation/unavailable))
 
-(defrecord ^{:doc "A source asking the National Weather Service's API at URI for a station's latest observation, waiting on it for no longer than TIMEOUT-MS, reading what it serves by OBSERVATION-NORMALIZER, an IObservationNormalizer (pyregence.api.observation-normalizer). URI is the API's base URI with no trailing slash, e.g. \"https://api.weather.gov\"."}
-  NwsLatestObservationSource [^String uri ^long timeout-ms observation-normalizer]
+(defrecord ^{:doc "A source asking the National Weather Service's API at URI for a station's latest observation, waiting on it for no longer than TIMEOUT-MS. URI is the API's base URI with no trailing slash, e.g. \"https://api.weather.gov\"."}
+  NwsLatestObservationSource [^String uri ^long timeout-ms]
   source/ISource
   (retrieve! [_ station]
     (->> (latest-observation-request uri timeout-ms station)
          response-to!
-         (observation-in observation-normalizer))))
+         observation-in)))
 
 (defn Source
   "Named for the concept, as every realization's one exported constructor is.
-   OBSERVATION-NORMALIZER is an IObservationNormalizer
-   (pyregence.api.observation-normalizer). URI is the API's base URI with no
+   URI is the API's base URI with no
    trailing slash, e.g. \"https://api.weather.gov\"."
-  [^String uri ^long timeout-ms observation-normalizer]
-  (->NwsLatestObservationSource uri timeout-ms observation-normalizer))
+  [^String uri ^long timeout-ms]
+  (->NwsLatestObservationSource uri timeout-ms))

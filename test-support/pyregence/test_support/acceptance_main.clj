@@ -13,13 +13,11 @@
    `pyregence.packaging-test`, which reads deps.edn and says so."
   (:gen-class)
   (:require [pyregence.api.source-registry        :as source-registry]
-            [pyregence.archetypes.observation-normalizer :refer [=>ObservationNormalizer]]
             [pyregence.archetypes.partner-networks.datamart :as arch.partner-networks.datamart]
             [pyregence.archetypes.source-registry :refer [=>SourceRegistry]]
             [pyregence.archetypes.source.swob-ml  :as arch.source.swob-ml]
             [pyregence.archetypes.source.swob-realtime :as arch.source.swob-realtime]
             [pyregence.archetypes.station-catalogue.in-memory :as arch.station-catalogue.in-memory]
-            [pyregence.archetypes.unit-normalizer :refer [=>UnitNormalizer]]
             [pyregence.cli                        :as cli]
             [pyregence.clock                      :as clock]
             [pyregence.datatypes.source-type      :as source-type]
@@ -44,18 +42,16 @@
         eccc-uri    (stand-in/serve-eccc! arrangement its-clock)]
     (clock/install! its-clock)
     (wiring/with-wiring (wiring/->ServerWiring)
-      (let [observation-normalizer (=>ObservationNormalizer (=>UnitNormalizer))
-            captured               (stand-in/captured-readings observation-normalizer)
-            partner-networks       (arch.partner-networks.datamart/PartnerNetworks eccc-uri request-timeout-ms its-clock)]
+      (let [captured         (stand-in/captured-readings)
+            partner-networks (arch.partner-networks.datamart/PartnerNetworks eccc-uri request-timeout-ms its-clock)]
         (world/set-world!
          (world/->World (-> (=>SourceRegistry)
                             (source-registry/register! source-type/swob-realtime
-                                                       (arch.source.swob-realtime/Source eccc-uri request-timeout-ms observation-normalizer))
+                                                       (arch.source.swob-realtime/Source eccc-uri request-timeout-ms))
                             (source-registry/register! source-type/swob-ml
                                                        (arch.source.swob-ml/Source eccc-uri
                                                                                    eccc-uri
                                                                                    request-timeout-ms
-                                                                                   observation-normalizer
                                                                                    partner-networks
                                                                                    its-clock))
                             (source-registry/register! source-type/nws-latest-observation

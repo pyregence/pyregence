@@ -2,7 +2,6 @@
   "What the Weather Station Tool's panel shows for an observation PyreCast
    sent: each reading by its name, in its unit."
   (:require [clojure.string                          :as str]
-            [pyregence.datatypes.unit                :as unit]
             [pyregence.weather-stations.observations :as observations]))
 
 (defn- reading-name
@@ -13,33 +12,18 @@
        (map str/capitalize)
        (str/join " ")))
 
-(def ^:private unit-symbols
-  {unit/degrees-celsius            "°C"
-   unit/percent                    "%"
-   unit/kilometres-per-hour        "km/h"
-   unit/degrees-of-arc             "°"
-   unit/hectopascals               "hPa"
-   unit/pascals                    "Pa"
-   unit/millimetres                "mm"
-   unit/centimetres                "cm"
-   unit/metres                     "m"
-   unit/kilograms-per-square-metre "kg/m²"})
-
 (defn- in-its-unit
-  "A reading's VALUE, a Number in UNIT, whole or fractional, followed by its
-   UNIT's symbol, UNIT being a unit (pyregence.datatypes.unit), or the value
-   alone when the panel has no symbol for the unit. The reading is a quantity
-   as the server sent it: a map of VALUE and UNIT, e.g.
-   {:value 15.1 :unit unit/degrees-celsius} is \"15.1 °C\"."
+  "A reading as the server sent it, followed by its unit when it has one:
+   {:value 15.1 :unit \"°C\"} is \"15.1 °C\"."
   [{:keys [value unit]}]
-  (if-let [unit-symbol (unit-symbols unit)]
-    (str value " " unit-symbol)
+  (if unit
+    (str value " " unit)
     (str value)))
 
 (defn- shown-readings
   "READINGS, a map of each reading's Keyword to its quantity as the server
    sent it, as the panel shows them, e.g. {:air-temperature {:value 15.1 :unit
-   unit/degrees-celsius}} is {\"Air Temperature\" \"15.1 °C\"}."
+   \"°C\"}} is {\"Air Temperature\" \"15.1 °C\"}."
   [^clojure.lang.IPersistentMap readings]
   (into {}
         (map (fn [[reading quantity]]

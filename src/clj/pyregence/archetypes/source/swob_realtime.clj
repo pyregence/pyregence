@@ -2,7 +2,7 @@
   "ECCC's swob-realtime collection, as api.weather.gc.ca serves it: the latest
    observation of one station per request."
   (:require [clj-http.client                      :as client]
-            [pyregence.api.observation-normalizer :as observation-normalizer]
+            [pyregence.weather-stations.readings  :as readings]
             [pyregence.api.source                 :as source]
             [pyregence.datatypes.observation      :as observation]
             [pyregence.datatypes.station          :as station])
@@ -66,28 +66,24 @@
   (= 200 (:status response)))
 
 (defn- observation-in
-  "The observation RESPONSE, a clj-http response, serves, read by
-   OBSERVATION-NORMALIZER, an IObservationNormalizer
-   (pyregence.api.observation-normalizer), or unavailable when it serves
-   none. Read here: :status, 200 when served, and :body, a String holding a
-   GeoJSON FeatureCollection of the station's latest observation."
-  [observation-normalizer ^clojure.lang.IPersistentMap response]
+  "The observation RESPONSE, a clj-http response, serves, or unavailable when
+   it serves none."
+  [^clojure.lang.IPersistentMap response]
   (if (served? response)
-    (observation-normalizer/normalize observation-normalizer (:body response))
+    (readings/swob-realtime (:body response))
     observation/unavailable))
 
-(defrecord ^{:doc "A source asking ECCC's swob-realtime collection at URI, waiting on it for no longer than TIMEOUT-MS, reading what it serves by OBSERVATION-NORMALIZER, an IObservationNormalizer (pyregence.api.observation-normalizer). URI is the API's base URI with no trailing slash, e.g. \"https://api.weather.gc.ca\"."}
-  SwobRealtimeSource [^String uri ^long timeout-ms observation-normalizer]
+(defrecord ^{:doc "A source asking ECCC's swob-realtime collection at URI, waiting on it for no longer than TIMEOUT-MS. URI is the API's base URI with no trailing slash, e.g. \"https://api.weather.gc.ca\"."}
+  SwobRealtimeSource [^String uri ^long timeout-ms]
   source/ISource
   (retrieve! [_ station]
     (->> (latest-observation-request uri timeout-ms station)
          response-to!
-         (observation-in observation-normalizer))))
+         observation-in)))
 
 (defn Source
   "Named for the concept, as every realization's one exported constructor is.
-   OBSERVATION-NORMALIZER is an IObservationNormalizer
-   (pyregence.api.observation-normalizer). URI is the API's base URI with no
+   URI is the API's base URI with no
    trailing slash, e.g. \"https://api.weather.gc.ca\"."
-  [^String uri ^long timeout-ms observation-normalizer]
-  (->SwobRealtimeSource uri timeout-ms observation-normalizer))
+  [^String uri ^long timeout-ms]
+  (->SwobRealtimeSource uri timeout-ms))

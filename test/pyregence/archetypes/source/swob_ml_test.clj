@@ -3,18 +3,12 @@
             [clojure.test                                         :refer [deftest is]]
             [pyregence.api.partner-networks                       :as partner-networks]
             [pyregence.api.source                                 :as source]
-            [pyregence.archetypes.observation-normalizer          :as arch.observation-normalizer]
-            [pyregence.archetypes.observation-normalizer.registry :as arch.observation-normalizer.registry]
             [pyregence.archetypes.source                          :as arch.source]
             [pyregence.archetypes.source.swob-ml                  :as arch.source.swob-ml]
-            [pyregence.archetypes.unit-normalizer                 :as arch.unit-normalizer]
-            [pyregence.archetypes.unit-normalizer.registry        :as arch.unit-normalizer.registry]
             [pyregence.clock                                      :as clock]
             [pyregence.datatypes.agency                           :as agency]
             [pyregence.datatypes.observation                      :as observation]
-            [pyregence.datatypes.quantity                         :as quantity]
             [pyregence.datatypes.station                          :as station]
-            [pyregence.datatypes.unit                             :as unit]
             [pyregence.wiring                                     :as wiring])
   (:import [com.sun.net.httpserver HttpHandler HttpServer]
            [java.net InetSocketAddress]))
@@ -69,27 +63,21 @@
       (wiring/with-wiring
         (reify
           wiring/IWiring
-          (-source [_ uri timeout-ms observation-normalizer]
+          (-source [_ uri timeout-ms]
             (arch.source.swob-ml/Source uri
                                         uri
                                         timeout-ms
-                                        observation-normalizer
                                         (reify
                                           partner-networks/IPartnerNetworks
                                           (networks-of [_ _station-directory] #{}))
                                         (reify
                                           clock/IClock
-                                          (now-ms [_] 1796070600000))))
-          (-observation-normalizer [_ unit-normalizer]
-            (arch.observation-normalizer.registry/ObservationNormalizer unit-normalizer))
-          (-unit-normalizer [_]
-            (arch.unit-normalizer.registry/UnitNormalizer)))
+                                          (now-ms [_] 1796070600000)))))
         (is (= (observation/->observation "2026-11-30T20:00:00.000Z"
-                                          {:air-temperature   (quantity/->quantity 6.8 unit/degrees-celsius)
-                                           :relative-humidity (quantity/->quantity 100 unit/percent)})
+                                          {:air-temperature   {:value 6.8 :unit "°C"}
+                                           :relative-humidity {:value 100 :unit "%"}})
                (source/retrieve! (arch.source/=>Source uri
-                                                       1000
-                                                       (arch.observation-normalizer/=>ObservationNormalizer (arch.unit-normalizer/=>UnitNormalizer)))
+                                                       1000)
                                  (station/->station agency/environment-canada "8102848")))))
       (finally
         (.stop eccc 0)))))
@@ -153,28 +141,22 @@
       (wiring/with-wiring
         (reify
           wiring/IWiring
-          (-source [_ uri timeout-ms observation-normalizer]
+          (-source [_ uri timeout-ms]
             (arch.source.swob-ml/Source uri
                                         uri
                                         timeout-ms
-                                        observation-normalizer
                                         (reify
                                           partner-networks/IPartnerNetworks
                                           (networks-of [_ station-directory]
                                             (get {"1029" #{"bc-forestry"}} station-directory #{})))
                                         (reify
                                           clock/IClock
-                                          (now-ms [_] 1796070600000))))
-          (-observation-normalizer [_ unit-normalizer]
-            (arch.observation-normalizer.registry/ObservationNormalizer unit-normalizer))
-          (-unit-normalizer [_]
-            (arch.unit-normalizer.registry/UnitNormalizer)))
+                                          (now-ms [_] 1796070600000)))))
         (is (= (observation/->observation "2026-11-30T20:00:00.000Z"
-                                          {:air-temperature   (quantity/->quantity -3.2 unit/degrees-celsius)
-                                           :relative-humidity (quantity/->quantity 88 unit/percent)})
+                                          {:air-temperature   {:value -3.2 :unit "°C"}
+                                           :relative-humidity {:value 88 :unit "%"}})
                (source/retrieve! (arch.source/=>Source uri
-                                                       1000
-                                                       (arch.observation-normalizer/=>ObservationNormalizer (arch.unit-normalizer/=>UnitNormalizer)))
+                                                       1000)
                                  (station/->station agency/environment-canada "BC_WMB_1029")))))
       (finally
         (.stop eccc 0)))))
@@ -237,28 +219,22 @@
       (wiring/with-wiring
         (reify
           wiring/IWiring
-          (-source [_ uri timeout-ms observation-normalizer]
+          (-source [_ uri timeout-ms]
             (arch.source.swob-ml/Source uri
                                         uri
                                         timeout-ms
-                                        observation-normalizer
                                         (reify
                                           partner-networks/IPartnerNetworks
                                           (networks-of [_ station-directory]
                                             (get {"1029" #{"bc-forestry"}} station-directory #{})))
                                         (reify
                                           clock/IClock
-                                          (now-ms [_] 1796085000000))))
-          (-observation-normalizer [_ unit-normalizer]
-            (arch.observation-normalizer.registry/ObservationNormalizer unit-normalizer))
-          (-unit-normalizer [_]
-            (arch.unit-normalizer.registry/UnitNormalizer)))
+                                          (now-ms [_] 1796085000000)))))
         (is (= (observation/->observation "2026-11-30T23:00:00.000Z"
-                                          {:air-temperature   (quantity/->quantity -3.2 unit/degrees-celsius)
-                                           :relative-humidity (quantity/->quantity 88 unit/percent)})
+                                          {:air-temperature   {:value -3.2 :unit "°C"}
+                                           :relative-humidity {:value 88 :unit "%"}})
                (source/retrieve! (arch.source/=>Source uri
-                                                       1000
-                                                       (arch.observation-normalizer/=>ObservationNormalizer (arch.unit-normalizer/=>UnitNormalizer)))
+                                                       1000)
                                  (station/->station agency/environment-canada "BC_WMB_1029")))))
       (finally
         (.stop eccc 0)))))
@@ -320,26 +296,20 @@
       (wiring/with-wiring
         (reify
           wiring/IWiring
-          (-source [_ uri timeout-ms observation-normalizer]
+          (-source [_ uri timeout-ms]
             (arch.source.swob-ml/Source uri
                                         uri
                                         timeout-ms
-                                        observation-normalizer
                                         (reify
                                           partner-networks/IPartnerNetworks
                                           (networks-of [_ station-directory]
                                             (get {} station-directory #{})))
                                         (reify
                                           clock/IClock
-                                          (now-ms [_] 1796070600000))))
-          (-observation-normalizer [_ unit-normalizer]
-            (arch.observation-normalizer.registry/ObservationNormalizer unit-normalizer))
-          (-unit-normalizer [_]
-            (arch.unit-normalizer.registry/UnitNormalizer)))
+                                          (now-ms [_] 1796070600000)))))
         (is (= observation/unavailable
                (source/retrieve! (arch.source/=>Source uri
-                                                       1000
-                                                       (arch.observation-normalizer/=>ObservationNormalizer (arch.unit-normalizer/=>UnitNormalizer)))
+                                                       1000)
                                  (station/->station agency/environment-canada "BC_WMB_1029")))))
       (finally
         (.stop eccc 0)))))
@@ -352,25 +322,19 @@
     (wiring/with-wiring
       (reify
         wiring/IWiring
-        (-source [_ uri timeout-ms observation-normalizer]
+        (-source [_ uri timeout-ms]
           (arch.source.swob-ml/Source uri
                                       uri
                                       timeout-ms
-                                      observation-normalizer
                                       (reify
                                         partner-networks/IPartnerNetworks
                                         (networks-of [_ _station-directory] #{}))
                                       (reify
                                         clock/IClock
-                                        (now-ms [_] 1796070600000))))
-        (-observation-normalizer [_ unit-normalizer]
-          (arch.observation-normalizer.registry/ObservationNormalizer unit-normalizer))
-        (-unit-normalizer [_]
-          (arch.unit-normalizer.registry/UnitNormalizer)))
+                                        (now-ms [_] 1796070600000)))))
       (is (= observation/unavailable
              (source/retrieve! (arch.source/=>Source uri
-                                                     1000
-                                                     (arch.observation-normalizer/=>ObservationNormalizer (arch.unit-normalizer/=>UnitNormalizer)))
+                                                     1000)
                                (station/->station agency/environment-canada "8102848")))))))
 
 (deftest the-datamart-is-told-who-is-asking
@@ -403,24 +367,18 @@
       (wiring/with-wiring
         (reify
           wiring/IWiring
-          (-source [_ uri timeout-ms observation-normalizer]
+          (-source [_ uri timeout-ms]
             (arch.source.swob-ml/Source uri
                                         uri
                                         timeout-ms
-                                        observation-normalizer
                                         (reify
                                           partner-networks/IPartnerNetworks
                                           (networks-of [_ _station-directory] #{}))
                                         (reify
                                           clock/IClock
-                                          (now-ms [_] 1796070600000))))
-          (-observation-normalizer [_ unit-normalizer]
-            (arch.observation-normalizer.registry/ObservationNormalizer unit-normalizer))
-          (-unit-normalizer [_]
-            (arch.unit-normalizer.registry/UnitNormalizer)))
+                                          (now-ms [_] 1796070600000)))))
         (source/retrieve! (arch.source/=>Source uri
-                                                1000
-                                                (arch.observation-normalizer/=>ObservationNormalizer (arch.unit-normalizer/=>UnitNormalizer)))
+                                                1000)
                           (station/->station agency/environment-canada "8102848"))
         (is (= "(pyrecast.org, support@sig-gis.com)" @asked-by)))
       (finally

@@ -2,11 +2,7 @@
   (:require [clojure.test                           :refer [deftest is]]
             [pyregence.api.source                   :as source]
             [pyregence.api.source-registry          :as source-registry]
-            [pyregence.api.observation-normalizer   :as observation-normalizer]
-            [pyregence.api.unit-normalizer          :as unit-normalizer]
-            [pyregence.archetypes.observation-normalizer :as arch.observation-normalizer]
             [pyregence.archetypes.source-registry   :as arch.source-registry]
-            [pyregence.archetypes.unit-normalizer   :as arch.unit-normalizer]
             [pyregence.datatypes.source-type        :as source-type]
             [pyregence.wiring                       :as wiring]))
 
@@ -20,13 +16,3 @@
                        (source-registry/register! source-type/swob-realtime a-source))]
       (is (identical? a-source
                       (source-registry/get-source registry source-type/swob-realtime))))))
-
-(deftest on-the-server-a-unit-normalizer-can-be-built
-  (wiring/with-wiring (wiring/->ServerWiring)
-    (is (unit-normalizer/unit-normalizer?
-         (arch.unit-normalizer/=>UnitNormalizer)))))
-
-(deftest on-the-server-an-observation-normalizer-can-be-built
-  (wiring/with-wiring (wiring/->ServerWiring)
-    (is (observation-normalizer/observation-normalizer?
-         (arch.observation-normalizer/=>ObservationNormalizer (arch.unit-normalizer/=>UnitNormalizer))))))

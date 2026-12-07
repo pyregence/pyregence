@@ -13,7 +13,7 @@
   (:require [clj-http.client                      :as client]
             [clojure.data.json                    :as json]
             [clojure.string                       :as str]
-            [pyregence.api.observation-normalizer :as observation-normalizer]
+            [pyregence.weather-stations.readings  :as readings]
             [pyregence.api.partner-networks       :as partner-networks]
             [pyregence.api.source                 :as source]
             [pyregence.clock                      :as clock]
@@ -236,31 +236,27 @@
       no-response))
 
 (defn- observation-in
-  "The observation RESPONSE, a clj-http response, serves, read by
-   OBSERVATION-NORMALIZER, an IObservationNormalizer
-   (pyregence.api.observation-normalizer), or unavailable when it serves
-   none. Read here: :status, 200 when served, and :body, a String holding
-   the station's SWOB-ML XML document."
-  [observation-normalizer ^clojure.lang.IPersistentMap response]
+  "The observation RESPONSE, a clj-http response, serves, or unavailable when
+   it serves none."
+  [^clojure.lang.IPersistentMap response]
   (if (served? response)
-    (observation-normalizer/normalize observation-normalizer (:body response))
+    (readings/swob-ml (:body response))
     observation/unavailable))
 
-(defrecord ^{:doc "A source reading a station's SWOB-ML file from the Datamart at DATAMART-URI, finding the station through ECCC's API at URI, each request waited on for no longer than TIMEOUT-MS, reading the file by OBSERVATION-NORMALIZER, a partner station's network by PARTNER-NETWORKS, and the hour by CLOCK. OBSERVATION-NORMALIZER is an IObservationNormalizer (pyregence.api.observation-normalizer), PARTNER-NETWORKS an IPartnerNetworks (pyregence.api.partner-networks), and CLOCK a pyregence.clock/IClock. URI is ECCC's API base URI and DATAMART-URI the Datamart's, each with no trailing slash, e.g. \"https://api.weather.gc.ca\" and \"https://dd.weather.gc.ca\"."}
-  SwobMlSource [^String uri ^String datamart-uri ^long timeout-ms observation-normalizer partner-networks clock]
+(defrecord ^{:doc "A source reading a station's SWOB-ML file from the Datamart at DATAMART-URI, finding the station through ECCC's API at URI, each request waited on for no longer than TIMEOUT-MS, reading a partner station's network by PARTNER-NETWORKS, and the hour by CLOCK. PARTNER-NETWORKS is an IPartnerNetworks (pyregence.api.partner-networks), and CLOCK a pyregence.clock/IClock. URI is ECCC's API base URI and DATAMART-URI the Datamart's, each with no trailing slash, e.g. \"https://api.weather.gc.ca\" and \"https://dd.weather.gc.ca\"."}
+  SwobMlSource [^String uri ^String datamart-uri ^long timeout-ms partner-networks clock]
   source/ISource
   (retrieve! [this station]
     (->> (station-file-urls! this station)
          (first-served! timeout-ms)
-         (observation-in observation-normalizer))))
+         observation-in)))
 
 (defn Source
   "Named for the concept, as every realization's one exported constructor is.
-   OBSERVATION-NORMALIZER is an IObservationNormalizer
-   (pyregence.api.observation-normalizer), PARTNER-NETWORKS an
+   PARTNER-NETWORKS is an
    IPartnerNetworks (pyregence.api.partner-networks), and CLOCK a
    pyregence.clock/IClock. URI is ECCC's API base URI and DATAMART-URI the
    Datamart's, each with no trailing slash, e.g.
    \"https://api.weather.gc.ca\" and \"https://dd.weather.gc.ca\"."
-  [^String uri ^String datamart-uri ^Long timeout-ms observation-normalizer partner-networks clock]
-  (->SwobMlSource uri datamart-uri timeout-ms observation-normalizer partner-networks clock))
+  [^String uri ^String datamart-uri ^Long timeout-ms partner-networks clock]
+  (->SwobMlSource uri datamart-uri timeout-ms partner-networks clock))

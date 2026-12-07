@@ -8,11 +8,9 @@
             [pyregence.datatypes.agency                     :as agency]
             [pyregence.datatypes.moment                     :as moment]
             [pyregence.datatypes.observation                :as observation]
-            [pyregence.datatypes.quantity                   :as quantity]
             [pyregence.datatypes.source-type                :as source-type]
             [pyregence.datatypes.station                    :as station]
             [pyregence.datatypes.strategy                   :as strategy]
-            [pyregence.datatypes.unit                       :as unit]
             [pyregence.wiring                               :as wiring]))
 
 (use-fixtures :each (fn [f]
@@ -56,16 +54,16 @@
                                source/ISource
                                (retrieve! [_ _station]
                                  (observation/->observation "2026-11-06T17:00:00.000Z"
-                                                            {:air-temperature   (quantity/->quantity 15.1 unit/degrees-celsius)
-                                                             :relative-humidity (quantity/->quantity 100 unit/percent)})))
+                                                            {:air-temperature   {:value 15.1 :unit "°C"}
+                                                             :relative-humidity {:value 100 :unit "%"}})))
         registry             (-> (arch.source-registry/=>SourceRegistry)
                                  (source-registry/register! source-type/swob-realtime swob-realtime-source))
         source-group         (-> (source-registry/get-source-group registry)
                                  (source-group/with-source-type source-type/swob-realtime strategy/once))
         mechanic-settlement  (station/->station agency/environment-canada "8102848")]
     (is (= (observation/->observation "2026-11-06T17:00:00.000Z"
-                                      {:air-temperature   (quantity/->quantity 15.1 unit/degrees-celsius)
-                                       :relative-humidity (quantity/->quantity 100 unit/percent)})
+                                      {:air-temperature   {:value 15.1 :unit "°C"}
+                                       :relative-humidity {:value 100 :unit "%"}})
            (source/retrieve! source-group mechanic-settlement)))))
 
 (deftest when-every-source-is-unavailable-a-source-group-answers-unavailable
@@ -96,8 +94,8 @@
                               source/ISource
                               (retrieve! [_ _station]
                                 (observation/->observation "2026-11-06T17:00:00.000Z"
-                                                           {:air-temperature   (quantity/->quantity 15.1 unit/degrees-celsius)
-                                                            :relative-humidity (quantity/->quantity 100 unit/percent)})))
+                                                           {:air-temperature   {:value 15.1 :unit "°C"}
+                                                            :relative-humidity {:value 100 :unit "%"}})))
         registry            (-> (arch.source-registry/=>SourceRegistry)
                                 (source-registry/register! source-type/swob-realtime unreachable-source)
                                 (source-registry/register! source-type/swob-ml fallback-source))
@@ -106,8 +104,8 @@
                                 (source-group/with-source-type source-type/swob-ml strategy/once))
         mechanic-settlement (station/->station agency/environment-canada "8102848")]
     (is (= (observation/->observation "2026-11-06T17:00:00.000Z"
-                                      {:air-temperature   (quantity/->quantity 15.1 unit/degrees-celsius)
-                                       :relative-humidity (quantity/->quantity 100 unit/percent)})
+                                      {:air-temperature   {:value 15.1 :unit "°C"}
+                                       :relative-humidity {:value 100 :unit "%"}})
            (source/retrieve! source-group mechanic-settlement)))))
 
 (deftest a-source-group-passes-over-an-answer-its-source-strategy-does-not-accept
@@ -115,12 +113,12 @@
                              source/ISource
                              (retrieve! [_ _station]
                                (observation/->observation "2026-11-03T17:00:00Z"
-                                                          {:air-temperature (quantity/->quantity 9.0 unit/degrees-celsius)})))
+                                                          {:air-temperature {:value 9.0 :unit "°C"}})))
         current-source     (reify
                              source/ISource
                              (retrieve! [_ _station]
                                (observation/->observation "2026-11-06T16:00:00Z"
-                                                          {:air-temperature (quantity/->quantity 15.1 unit/degrees-celsius)})))
+                                                          {:air-temperature {:value 15.1 :unit "°C"}})))
         registry           (-> (arch.source-registry/=>SourceRegistry)
                                (source-registry/register! source-type/swob-realtime stale-source)
                                (source-registry/register! source-type/swob-ml current-source))
@@ -131,5 +129,5 @@
                                (source-group/with-source-type source-type/swob-ml strategy/once))
         shearwater         (station/->station agency/environment-canada "8205090")]
     (is (= (observation/->observation "2026-11-06T16:00:00Z"
-                                      {:air-temperature (quantity/->quantity 15.1 unit/degrees-celsius)})
+                                      {:air-temperature {:value 15.1 :unit "°C"}})
            (source/retrieve! source-group shearwater)))))
