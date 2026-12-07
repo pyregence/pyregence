@@ -90,3 +90,49 @@
                  (partner-networks/networks-of partner-networks "1029")))))
       (finally
         (.stop datamart 0)))))
+
+(deftest a-network-whose-listing-cannot-be-read-keeps-its-stations
+  ;; The partners listing is served throughout; on the second refresh only
+  ;; bc-forestry's day listing answers 503.
+  (let [down?    (atom false)
+        datamart (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
+                   (.createContext "/20261130/WXO-DD/observations/swob-ml/partners/"
+                                   (reify
+                                     HttpHandler
+                                     (handle [_ exchange]
+                                       (let [listed {"/20261130/WXO-DD/observations/swob-ml/partners/"
+                                                     ["ab-firewx/" "bc-forestry/"]
+                                                     "/20261130/WXO-DD/observations/swob-ml/partners/ab-firewx/20261130/"
+                                                     ["3050019/"]
+                                                     "/20261130/WXO-DD/observations/swob-ml/partners/bc-forestry/20261130/"
+                                                     ["1029/"]}
+                                             path   (.getPath (.getRequestURI exchange))
+                                             reply  (.getBytes (apply str (map (fn [entry] (str "<a href=\"" entry "\">" entry "</a>"))
+                                                                               (get listed path)))
+                                                               "UTF-8")]
+                                         (if (and @down?
+                                                  (= "/20261130/WXO-DD/observations/swob-ml/partners/bc-forestry/20261130/" path))
+                                           (do (.sendResponseHeaders exchange 503 -1)
+                                               (.close exchange))
+                                           (do (.sendResponseHeaders exchange 200 (alength reply))
+                                               (with-open [body (.getResponseBody exchange)]
+                                                 (.write body reply))))))))
+                   (.start))]
+    (try
+      (wiring/with-wiring
+        (reify
+          wiring/IWiring
+          (-partner-networks [_]
+            (arch.partner-networks.datamart/PartnerNetworks (str "http://127.0.0.1:" (.getPort (.getAddress datamart)))
+                                                            1000
+                                                            (reify
+                                                              clock/IClock
+                                                              (now-ms [_] 1796070600000)))))
+        (let [partner-networks (arch.partner-networks/=>PartnerNetworks)]
+          (partner-networks/refresh-networks! partner-networks)
+          (reset! down? true)
+          (partner-networks/refresh-networks! partner-networks)
+          (is (= #{"bc-forestry"}
+                 (partner-networks/networks-of partner-networks "1029")))))
+      (finally
+        (.stop datamart 0)))))
