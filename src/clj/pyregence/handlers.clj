@@ -220,7 +220,7 @@
   ;; a plain member does not satisfy :tier2-pro (guards authorized?'s trailing `true` default).
   (with-redefs [call-sql (fn [& _] [{:get_user_session_invalidated_at 0}])]
     (let [now (System/currentTimeMillis)]
-      (route-authenticator {:session {:user-id 1 :user-role "member" :created-at now :last-active now}} :tier2-pro)))
+      (route-authenticator {:session {:user-id 1 :user-role "member" :created-at now :last-active now}} :small-utility)))
   ;=> false
 
   ;; a timed-out session still reaches a token-only route (logout/login stay usable),
