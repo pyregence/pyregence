@@ -78,5 +78,13 @@
     (with-redefs [clock/clock               (constantly (reify clock/IClock (now-ms [_] 1796070600000)))
                   catalogue/refresh!        (fn [_ _] (swap! refreshed conj :station-catalogue))
                   partner-networks/refresh! (fn [_ _ _] (swap! refreshed conj :partner-networks))]
-      (weather-stations/refresh-weather-stations! {} (atom {}) (atom {})))
+      (try
+        (weather-stations/use-weather-services! {})
+        (weather-stations/refresh-weather-stations!)
+        (finally
+          (weather-stations/use-weather-services! nil))))
     (is (= #{:station-catalogue :partner-networks} @refreshed))))
+
+(deftest refreshing-before-a-root-sets-the-weather-services-says-so
+  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"No weather services are set"
+                        (weather-stations/refresh-weather-stations!))))

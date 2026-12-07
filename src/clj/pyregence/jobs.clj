@@ -6,7 +6,6 @@
             [pyregence.sentry           :as sentry]
             [pyregence.throttle         :refer [sweep!]]
             [pyregence.runtime.weather-stations :as weather-stations]
-            [pyregence.runtime.world    :as world]
             [triangulum.config          :refer [get-config]]
             [triangulum.logging         :refer [log-str]]))
 
@@ -64,14 +63,14 @@
        (long)))
 
 (defn start-get-weather-stations!
-  "Refresh the world's station catalogue and partner networks now, and again
+  "Refresh the station catalogue and partner networks now, and again
    every refresh period. A refresh that throws is reported to Sentry and
    logged, and does not stop the next one."
   []
   (future
     (while true
       (try
-        (weather-stations/refresh-weather-stations! (world/weather-services) (world/station-catalogue) (world/partner-networks))
+        (weather-stations/refresh-weather-stations!)
         (log-str "Weather stations refreshed")
         (catch Exception ex
           (sentry/report-exception! ex)

@@ -1,13 +1,13 @@
 (ns pyregence.cli
   (:gen-class)
   (:require
-   [pyregence.clock                                            :as clock]
-   [pyregence.runtime.world                                    :as world]
-   [pyregence.sentry                                           :as sentry]
-   [triangulum.build-db                                        :as build-db]
-   [triangulum.cli                                             :refer [get-cli-options]]
-   [triangulum.config                                          :refer [get-config]]
-   [triangulum.server                                          :as server]))
+   [pyregence.clock                    :as clock]
+   [pyregence.runtime.weather-stations :as weather-stations]
+   [pyregence.sentry                   :as sentry]
+   [triangulum.build-db                :as build-db]
+   [triangulum.cli                     :refer [get-cli-options]]
+   [triangulum.config                  :refer [get-config]]
+   [triangulum.server                  :as server]))
 
 (def cli-actions {:server   {:description "Manage web-server"}
                   :build-db {:description "Manage database"}})
@@ -18,18 +18,6 @@
    :eccc-datamart-uri  "https://dd.weather.gc.ca"
    :nws-api-uri        "https://api.weather.gov"
    :request-timeout-ms 10000})
-
-(defn weather-station-world
-  "Everything the weather stations reach in production, from where each agency
-   publishes in WEATHER-SERVICES, with an empty catalogue and partner networks
-   for the first refresh to fill. WEATHER-SERVICES has the shape of
-   `published-weather-services`: :eccc-api-uri, ECCC's API root, such as
-   \"https://api.weather.gc.ca\"; :eccc-datamart-uri, ECCC's Datamart root,
-   such as \"https://dd.weather.gc.ca\"; :nws-api-uri, the NWS's API root, such
-   as \"https://api.weather.gov\"; and :request-timeout-ms, a whole number of
-   milliseconds, such as 10000."
-  [weather-services]
-  (world/->World weather-services (atom {}) (atom {})))
 
 (defn run
   "The dispatch, with no opinion about what this process was composed out of.
@@ -55,7 +43,7 @@
   "The composition root for every launch that ships: the uberjar names this
    namespace as its :main-ns, and the :server and :cli aliases enter here too.
 
-   It builds the wall clock and installs it, and sets the world the weather
+   It builds the wall clock and installs it, and sets where the weather
    stations reach -- the agencies' live services -- before dispatching. For the
    clock that is the whole of the decision -- `pyregence.clock` holds what it
    is handed and chooses nothing -- and it is why there is no launch flag or
@@ -64,11 +52,8 @@
    config.edn, under :pyregence.weather-stations/weather-services; a config
    that names none reaches the agencies' public services."
   [& args]
-  (let [system-clock (clock/->SystemClock)]
-    (clock/install! system-clock)
-    (sentry/init!)
-    (-> published-weather-services
-        (merge (get-config :pyregence.weather-stations/weather-services))
-        weather-station-world
-        world/set-world!))
+  (clock/install! (clock/->SystemClock))
+  (sentry/init!)
+  (weather-stations/use-weather-services! (merge published-weather-services
+                                                 (get-config :pyregence.weather-stations/weather-services)))
   (run args))

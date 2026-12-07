@@ -2,10 +2,36 @@
   "What triangulum calls when the page asks for the stations to put on its map."
   (:require [pyregence.datatypes.moment          :as moment]
             [pyregence.clock                     :as clock]
-            [pyregence.runtime.world             :as world]
             [pyregence.weather-stations.catalogue :as catalogue]
-            [pyregence.weather-stations.partner-networks :as partner-networks]
+            [pyregence.weather-stations.partner-networks :as weather-stations.partner-networks]
             [pyregence.weather-stations.sources  :as sources]))
+
+(defonce ^:private weather-services
+  ;; defonce so that reloading this namespace at a REPL keeps what the running
+  ;; server was started with. triangulum calls the handlers and the refresh
+  ;; worker on threads of its own, so they read these rather than take them.
+  (atom nil))
+
+(defonce ^:private station-catalogue
+  (atom {}))
+
+(defonce ^:private partner-networks
+  (atom {}))
+
+(defn use-weather-services!
+  "Reach the agencies at SERVICES, as `pyregence.weather-stations.sources`
+   names them. Called by a composition root before anything serves a
+   request."
+  [services]
+  (reset! weather-services services))
+
+(defn- services
+  []
+  (or @weather-services
+      (throw (ex-info (str "No weather services are set. A composition root calls "
+                           "pyregence.runtime.weather-stations/use-weather-services! "
+                           "before anything serves a request.")
+                      {}))))
 
 (def ^:private property-keys
   "The keys each agency's stations are read under by the page, which takes
@@ -42,7 +68,7 @@
   "Called by name for the page, with its session, which the stations do not
    depend on."
   [_]
-  (stations-on-the-map (world/station-catalogue)))
+  (stations-on-the-map station-catalogue))
 
 (defn- id-key
   "The key the page reads AGENCY's station ids under. AGENCY is an agency
@@ -178,14 +204,14 @@
   (let [clock   (clock/clock)
         station (station-sent-by-the-page properties)]
     (latest-observation-for-the-page clock
-                                     #(sources/latest-observation (world/weather-services)
-                                                                  (world/partner-networks)
+                                     #(sources/latest-observation (services)
+                                                                  partner-networks
                                                                   station
                                                                   (now-on clock)))))
 
 (defn refresh-weather-stations!
-  "Read again every station the agencies at SERVICES list, into CATALOGUE, and
-   which networks file which partner stations, into PARTNER-NETWORKS."
-  [services catalogue partner-networks]
-  (catalogue/refresh! catalogue services)
-  (partner-networks/refresh! partner-networks services (now-on (clock/clock))))
+  "Read again every station the agencies list, and which networks file which
+   partner stations."
+  []
+  (catalogue/refresh! station-catalogue (services))
+  (weather-stations.partner-networks/refresh! partner-networks (services) (now-on (clock/clock))))

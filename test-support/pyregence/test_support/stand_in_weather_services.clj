@@ -15,12 +15,11 @@
            [java.net InetSocketAddress URLDecoder]
            [java.util.concurrent Executors]))
 
-(def station-listings
-  "The stations the weather-station scenarios name, listed as ECCC and the
-   National Weather Service list them. Called once, at startup, by
-   `pyregence.test-support.acceptance-main`, to build the catalogue."
+(def ^:private scenario-listings
+  "The stations the weather-station scenarios name, as ECCC and the National
+   Weather Service list them: FIVE MILE is a partner station."
   [{:agency :eccc :id "8102848" :name "MECHANIC SETTLEMENT" :longitude -65.165 :latitude 45.693611}
-   {:agency :eccc :id "BC_WMB_1029" :name "FIVE MILE" :longitude -122.68889 :latitude 50.91089}
+   {:agency :eccc :id "BC_WMB_1029" :name "FIVE MILE" :longitude -122.68889 :latitude 50.91089 :partner? true}
    {:agency :eccc :id "8205090" :name "Shearwater" :longitude -63.50 :latitude 44.64}
    {:agency :nws :id "KSAC" :name "Sacramento Executive Airport" :longitude -121.49 :latitude 38.51}])
 
@@ -123,6 +122,16 @@
     (served (slurp (io/resource captured-path)))
     not-served))
 
+(defn- station-list-reply
+  "The scenarios' stations WANTED keeps, as one page of a GeoJSON station
+   list, each named under NAME-KEY in its properties, with PROPERTIES added."
+  [wanted id-key name-key properties]
+  (served (json/write-str
+           {"features" (for [{:keys [id name longitude latitude] :as listing} scenario-listings
+                             :when (wanted listing)]
+                         {"geometry"   {"type" "Point" "coordinates" [longitude latitude]}
+                          "properties" (merge {id-key id name-key name} properties)})})))
+
 (defn- realtime-reply
   "What swob-realtime answers for MSC-ID: no feature when a scenario says the
    station has no realtime observation, the observation it stopped at when it
@@ -183,16 +192,21 @@
    /stations/KSAC/observations/latest. Captures the station, KSAC."
   #"/stations/([^/]+)/observations/latest")
 
+(def ^:private nws-stations
+  "The NWS's station list, /stations."
+  #"/stations")
+
 (def ^:private core-station-items
-  "ECCC's swob-stations collection, as the SWOB-ML source asks it whether a
-   station is a core one: /collections/swob-stations/items, the station named
-   by the msc_id query parameter."
+  "ECCC's swob-stations collection, /collections/swob-stations/items: one
+   station when the SWOB-ML source names it by the msc_id query parameter,
+   and every core station when the catalogue lists them."
   #"/collections/swob-stations/items")
 
 (def ^:private partner-station-items
-  "ECCC's swob-partner-stations collection, as the SWOB-ML source asks it
-   about a partner station: /collections/swob-partner-stations/items, the
-   station named by the msc_id query parameter."
+  "ECCC's swob-partner-stations collection,
+   /collections/swob-partner-stations/items: one station when the SWOB-ML
+   source names it by the msc_id query parameter, and every partner station
+   when the catalogue lists them."
   #"/collections/swob-partner-stations/items")
 
 (def ^:private core-station-file
@@ -233,13 +247,18 @@
     realtime-items
     :>> (fn [_] (realtime-reply arrangement clock (get query "msc_id-value")))
 
+    nws-stations
+    :>> (fn [_] (station-list-reply #(= :nws (:agency %)) "stationIdentifier" "name" {"provider" "ASOS"}))
+
     core-station-items
-    :>> (fn [_] (captured-or-not-served (get-in captured-eccc [:core-station (get query "msc_id")]
-                                                (:no-station captured-eccc))))
+    :>> (fn [_] (if-let [msc-id (get query "msc_id")]
+                  (captured-or-not-served (get-in captured-eccc [:core-station msc-id] (:no-station captured-eccc)))
+                  (station-list-reply #(and (= :eccc (:agency %)) (not (:partner? %))) "msc_id" "name" {})))
 
     partner-station-items
-    :>> (fn [_] (captured-or-not-served (get-in captured-eccc [:partner-station (get query "msc_id")]
-                                                (:no-station captured-eccc))))
+    :>> (fn [_] (if-let [msc-id (get query "msc_id")]
+                  (captured-or-not-served (get-in captured-eccc [:partner-station msc-id] (:no-station captured-eccc)))
+                  (station-list-reply #(and (= :eccc (:agency %)) (:partner? %)) "msc_id" "name_en" {})))
 
     core-station-file
     :>> (fn [[_ stem]] (station-file-reply (get-in captured-eccc [:core-file stem])

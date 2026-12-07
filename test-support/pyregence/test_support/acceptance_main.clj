@@ -14,7 +14,7 @@
   (:gen-class)
   (:require [pyregence.cli                                    :as cli]
             [pyregence.clock                                  :as clock]
-            [pyregence.runtime.world                          :as world]
+            [pyregence.runtime.weather-stations               :as weather-stations]
             [pyregence.test-support.advanceable-clock         :as advanceable]
             [pyregence.test-support.stand-in-weather-services :as stand-in]))
 
@@ -24,19 +24,14 @@
 
 (defn -main
   "Build the advanceable clock and the stand-in weather services, install them,
-   and hand the rest to the dispatch. The sources and partner networks are the
-   live ones, composed as `pyregence.cli/weather-station-world` composes them,
-   reaching the stand-in for ECCC and the NWS. The catalogue starts with the
-   scenarios' stations, which no refresh drops."
+   and hand the rest to the dispatch. The weather stations reach the stand-in
+   as production reaches ECCC and the NWS."
   [& args]
   (let [its-clock (advanceable/advanceable-clock)
         uri       (stand-in/serve! (stand-in/shared-arrangement) its-clock)]
     (clock/install! its-clock)
-    (world/set-world!
-     (world/->World {:eccc-api-uri       uri
-                     :eccc-datamart-uri  uri
-                     :nws-api-uri        uri
-                     :request-timeout-ms request-timeout-ms}
-                    (atom {:stand-in stand-in/station-listings})
-                    (atom {}))))
+    (weather-stations/use-weather-services! {:eccc-api-uri       uri
+                                             :eccc-datamart-uri  uri
+                                             :nws-api-uri        uri
+                                             :request-timeout-ms request-timeout-ms}))
   (cli/run args))
