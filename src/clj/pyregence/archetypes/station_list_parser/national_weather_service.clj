@@ -2,10 +2,7 @@
   "Reads the National Weather Service's station list, as api.weather.gov/stations
    sends it: a GeoJSON feature collection, one feature per station."
   (:require [clojure.data.json                   :as json]
-            [pyregence.api.station-list-parser   :as station-list-parser]
-            [pyregence.datatypes.agency          :as agency]
-            [pyregence.datatypes.station         :as station]
-            [pyregence.datatypes.station-listing :as station-listing]))
+            [pyregence.api.station-list-parser   :as station-list-parser]))
 
 (defn- read-reply
   "REPLY read into maps with keyword keys. REPLY is one page of the NWS station
@@ -76,10 +73,7 @@
    \"KSAC\", and :name, such as \"Sacramento Executive Airport\"."
   [{{[longitude latitude] :coordinates}                :geometry
     {station-id :stationIdentifier station-name :name} :properties}]
-  (station-listing/->station-listing (station/->station agency/national-weather-service station-id)
-                                     station-name
-                                     longitude
-                                     latitude))
+  {:agency :nws :id station-id :name station-name :longitude longitude :latitude latitude})
 
 (defrecord ^{:doc "A station list parser reading the National Weather Service's
                    GeoJSON, listing only stations from SHOWN-PROVIDERS, a set
@@ -87,8 +81,8 @@
                    #{\"MesoWest\" \"RAWS\" \"ASOS\"}, and none of
                    LEFT-OFF-STATION-IDS, a set of NWS stationIdentifiers, such
                    as #{\"0007W\"}."}
-  NationalWeatherServiceStationListParser [^clojure.lang.IPersistentSet shown-providers
-                                           ^clojure.lang.IPersistentSet left-off-station-ids]
+ NationalWeatherServiceStationListParser [^clojure.lang.IPersistentSet shown-providers
+                                          ^clojure.lang.IPersistentSet left-off-station-ids]
   station-list-parser/IStationListParser
   (parse-station-list [_ reply]
     (->> (features reply)

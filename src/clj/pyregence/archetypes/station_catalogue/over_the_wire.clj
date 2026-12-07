@@ -3,8 +3,7 @@
    stations, read from their web services."
   (:require [clj-http.client                    :as client]
             [pyregence.api.station-catalogue    :as station-catalogue]
-            [pyregence.api.station-list-parser  :as station-list-parser]
-            [pyregence.datatypes.station-list   :as station-list])
+            [pyregence.api.station-list-parser  :as station-list-parser])
   (:import [java.io IOException]))
 
 (defn- page-request
@@ -18,7 +17,7 @@
   [station-list ^long timeout-ms ^String url]
   {:method             :get
    :url                url
-   :headers            (station-list/headers station-list)
+   :headers            (:headers station-list)
    :connection-timeout timeout-ms
    :socket-timeout     timeout-ms
    :throw-exceptions   false})
@@ -59,8 +58,8 @@
    (pyregence.datatypes.station-list), lists, page after page, or not listed
    when its agency did not send every page."
   [station-list ^long timeout-ms]
-  (let [parser (station-list/station-list-parser station-list)]
-    (loop [url      (station-list/first-page station-list)
+  (let [parser (:parser station-list)]
+    (loop [url      (:first-page station-list)
            listings []]
       (let [page (page-at! station-list timeout-ms url)]
         (if (= no-page page)
@@ -82,7 +81,7 @@
       listed)))
 
 (defrecord ^{:doc "A station catalogue reading STATION-LISTS, a vector of station lists (pyregence.datatypes.station-list), over the wire, each request waited on for no longer than TIMEOUT-MS, holding in LISTINGS, an atom of a map from each station list to the station listings (pyregence.datatypes.station-listing), what it last read of each."}
-  OverTheWireStationCatalogue [^clojure.lang.IPersistentVector station-lists ^long timeout-ms ^clojure.lang.Atom listings]
+ OverTheWireStationCatalogue [^clojure.lang.IPersistentVector station-lists ^long timeout-ms ^clojure.lang.Atom listings]
   station-catalogue/IStationCatalogue
   (get-stations! [_]
     (let [held @listings]

@@ -3,9 +3,7 @@
    api.weather.gov serves it: one station per request."
   (:require [clj-http.client                      :as client]
             [pyregence.weather-stations.readings  :as readings]
-            [pyregence.api.source                 :as source]
-            [pyregence.datatypes.observation      :as observation]
-            [pyregence.datatypes.station          :as station])
+            [pyregence.api.source                 :as source])
   (:import [java.io IOException]))
 
 (def ^:private asked-by
@@ -22,7 +20,7 @@
    trailing slash, e.g. \"https://api.weather.gov\"."
   [^String uri ^long timeout-ms station]
   {:method             :get
-   :url                (str uri "/stations/" (station/id station) "/observations/latest")
+   :url                (str uri "/stations/" (:id station) "/observations/latest")
    :headers            {"User-Agent" asked-by}
    :connection-timeout timeout-ms
    :socket-timeout     timeout-ms})
@@ -55,10 +53,10 @@
   [^clojure.lang.IPersistentMap response]
   (if (served? response)
     (readings/nws-latest (:body response))
-    observation/unavailable))
+    nil))
 
 (defrecord ^{:doc "A source asking the National Weather Service's API at URI for a station's latest observation, waiting on it for no longer than TIMEOUT-MS. URI is the API's base URI with no trailing slash, e.g. \"https://api.weather.gov\"."}
-  NwsLatestObservationSource [^String uri ^long timeout-ms]
+ NwsLatestObservationSource [^String uri ^long timeout-ms]
   source/ISource
   (retrieve! [_ station]
     (->> (latest-observation-request uri timeout-ms station)

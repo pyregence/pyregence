@@ -6,10 +6,6 @@
             [pyregence.archetypes.station-catalogue.over-the-wire        :as arch.station-catalogue.over-the-wire]
             [pyregence.archetypes.station-list-parser.environment-canada :as arch.station-list-parser.environment-canada]
             [pyregence.archetypes.station-list-parser.national-weather-service :as arch.station-list-parser.national-weather-service]
-            [pyregence.datatypes.agency                                  :as agency]
-            [pyregence.datatypes.station                                 :as station]
-            [pyregence.datatypes.station-list                            :as station-list]
-            [pyregence.datatypes.station-listing                         :as station-listing]
             [pyregence.wiring                                            :as wiring])
   (:import [com.sun.net.httpserver HttpHandler HttpServer]
            [java.net InetSocketAddress]))
@@ -41,17 +37,14 @@
           wiring/IWiring
           (-station-catalogue [_]
             (arch.station-catalogue.over-the-wire/StationCatalogue
-             [(station-list/->station-list (str "http://127.0.0.1:" (.getPort (.getAddress eccc))
-                                                "/collections/swob-stations/items?f=json&lang=en&limit=5000")
-                                           (arch.station-list-parser.environment-canada/StationListParser)
-                                           {"User-Agent" "(pyrecast.org, support@sig-gis.com)"})]
+             [{:first-page (str "http://127.0.0.1:" (.getPort (.getAddress eccc))
+                                "/collections/swob-stations/items?f=json&lang=en&limit=5000")
+               :parser (arch.station-list-parser.environment-canada/StationListParser)
+               :headers {"User-Agent" "(pyrecast.org, support@sig-gis.com)"}}]
              1000)))
         (let [catalogue (arch.station-catalogue/=>StationCatalogue)]
           (station-catalogue/refresh-stations! catalogue)
-          (is (= [(station-listing/->station-listing (station/->station agency/environment-canada "8102848")
-                                                     "MECHANIC SETTLEMENT"
-                                                     -65.165
-                                                     45.693611)]
+          (is (= [{:agency :eccc :id "8102848" :name "MECHANIC SETTLEMENT" :longitude -65.165 :latitude 45.693611}]
                  (station-catalogue/get-stations! catalogue)))))
       (finally
         (.stop eccc 0)))))
@@ -89,20 +82,14 @@
           wiring/IWiring
           (-station-catalogue [_]
             (arch.station-catalogue.over-the-wire/StationCatalogue
-             [(station-list/->station-list (str uri "/collections/swob-stations/items?f=json&lang=en&limit=1")
-                                           (arch.station-list-parser.environment-canada/StationListParser)
-                                           {"User-Agent" "(pyrecast.org, support@sig-gis.com)"})]
+             [{:first-page (str uri "/collections/swob-stations/items?f=json&lang=en&limit=1")
+               :parser (arch.station-list-parser.environment-canada/StationListParser)
+               :headers {"User-Agent" "(pyrecast.org, support@sig-gis.com)"}}]
              1000)))
         (let [catalogue (arch.station-catalogue/=>StationCatalogue)]
           (station-catalogue/refresh-stations! catalogue)
-          (is (= [(station-listing/->station-listing (station/->station agency/environment-canada "8102848")
-                                                     "MECHANIC SETTLEMENT"
-                                                     -65.165
-                                                     45.693611)
-                  (station-listing/->station-listing (station/->station agency/environment-canada "8205090")
-                                                     "Shearwater"
-                                                     -63.50
-                                                     44.64)]
+          (is (= [{:agency :eccc :id "8102848" :name "MECHANIC SETTLEMENT" :longitude -65.165 :latitude 45.693611}
+                  {:agency :eccc :id "8205090" :name "Shearwater" :longitude -63.50 :latitude 44.64}]
                  (station-catalogue/get-stations! catalogue)))))
       (finally
         (.stop eccc 0)))))
@@ -138,20 +125,17 @@
           wiring/IWiring
           (-station-catalogue [_]
             (arch.station-catalogue.over-the-wire/StationCatalogue
-             [(station-list/->station-list (str "http://127.0.0.1:" (.getPort (.getAddress eccc))
-                                                "/collections/swob-stations/items?f=json&lang=en&limit=5000")
-                                           (arch.station-list-parser.environment-canada/StationListParser)
-                                           {"User-Agent" "(pyrecast.org, support@sig-gis.com)"})
-              (station-list/->station-list (str "http://127.0.0.1:" (.getPort (.getAddress nws)) "/stations")
-                                           (arch.station-list-parser.national-weather-service/StationListParser #{"ASOS"} #{})
-                                           {"User-Agent" "(pyrecast.org, support@sig-gis.com)"})]
+             [{:first-page (str "http://127.0.0.1:" (.getPort (.getAddress eccc))
+                                "/collections/swob-stations/items?f=json&lang=en&limit=5000")
+               :parser (arch.station-list-parser.environment-canada/StationListParser)
+               :headers {"User-Agent" "(pyrecast.org, support@sig-gis.com)"}}
+              {:first-page (str "http://127.0.0.1:" (.getPort (.getAddress nws)) "/stations")
+               :parser (arch.station-list-parser.national-weather-service/StationListParser #{"ASOS"} #{})
+               :headers {"User-Agent" "(pyrecast.org, support@sig-gis.com)"}}]
              1000)))
         (let [catalogue (arch.station-catalogue/=>StationCatalogue)]
           (station-catalogue/refresh-stations! catalogue)
-          (is (= [(station-listing/->station-listing (station/->station agency/environment-canada "8102848")
-                                                     "MECHANIC SETTLEMENT"
-                                                     -65.165
-                                                     45.693611)]
+          (is (= [{:agency :eccc :id "8102848" :name "MECHANIC SETTLEMENT" :longitude -65.165 :latitude 45.693611}]
                  (station-catalogue/get-stations! catalogue)))))
       (finally
         (.stop eccc 0)
@@ -185,19 +169,16 @@
           wiring/IWiring
           (-station-catalogue [_]
             (arch.station-catalogue.over-the-wire/StationCatalogue
-             [(station-list/->station-list (str "http://127.0.0.1:" (.getPort (.getAddress eccc))
-                                                "/collections/swob-stations/items?f=json&lang=en&limit=5000")
-                                           (arch.station-list-parser.environment-canada/StationListParser)
-                                           {"User-Agent" "(pyrecast.org, support@sig-gis.com)"})]
+             [{:first-page (str "http://127.0.0.1:" (.getPort (.getAddress eccc))
+                                "/collections/swob-stations/items?f=json&lang=en&limit=5000")
+               :parser (arch.station-list-parser.environment-canada/StationListParser)
+               :headers {"User-Agent" "(pyrecast.org, support@sig-gis.com)"}}]
              1000)))
         (let [catalogue (arch.station-catalogue/=>StationCatalogue)]
           (station-catalogue/refresh-stations! catalogue)
           (reset! down? true)
           (station-catalogue/refresh-stations! catalogue)
-          (is (= [(station-listing/->station-listing (station/->station agency/environment-canada "8102848")
-                                                     "MECHANIC SETTLEMENT"
-                                                     -65.165
-                                                     45.693611)]
+          (is (= [{:agency :eccc :id "8102848" :name "MECHANIC SETTLEMENT" :longitude -65.165 :latitude 45.693611}]
                  (station-catalogue/get-stations! catalogue)))))
       (finally
         (.stop eccc 0)))))

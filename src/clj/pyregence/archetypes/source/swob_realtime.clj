@@ -3,9 +3,7 @@
    observation of one station per request."
   (:require [clj-http.client                      :as client]
             [pyregence.weather-stations.readings  :as readings]
-            [pyregence.api.source                 :as source]
-            [pyregence.datatypes.observation      :as observation]
-            [pyregence.datatypes.station          :as station])
+            [pyregence.api.source                 :as source])
   (:import [java.io IOException]))
 
 (def ^:private asked-by
@@ -36,7 +34,7 @@
   {:method             :get
    :url                (str uri "/collections/swob-realtime/items")
    :query-params       {"f"            "json"
-                        "msc_id-value" (station/id station)
+                        "msc_id-value" (:id station)
                         "sortby"       "-date_tm-value"
                         "limit"        1}
    :headers            {"User-Agent" asked-by}
@@ -71,10 +69,10 @@
   [^clojure.lang.IPersistentMap response]
   (if (served? response)
     (readings/swob-realtime (:body response))
-    observation/unavailable))
+    nil))
 
 (defrecord ^{:doc "A source asking ECCC's swob-realtime collection at URI, waiting on it for no longer than TIMEOUT-MS. URI is the API's base URI with no trailing slash, e.g. \"https://api.weather.gc.ca\"."}
-  SwobRealtimeSource [^String uri ^long timeout-ms]
+ SwobRealtimeSource [^String uri ^long timeout-ms]
   source/ISource
   (retrieve! [_ station]
     (->> (latest-observation-request uri timeout-ms station)

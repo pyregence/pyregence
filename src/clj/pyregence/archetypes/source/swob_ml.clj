@@ -17,9 +17,7 @@
             [pyregence.api.partner-networks       :as partner-networks]
             [pyregence.api.source                 :as source]
             [pyregence.clock                      :as clock]
-            [pyregence.datatypes.moment           :as moment]
-            [pyregence.datatypes.observation      :as observation]
-            [pyregence.datatypes.station          :as station])
+            [pyregence.datatypes.moment           :as moment])
   (:import [java.io IOException]))
 
 (def ^:private asked-by
@@ -77,8 +75,8 @@
    \"swob-partner-stations\"."
   [^String uri ^long timeout-ms ^String collection station]
   (get-request timeout-ms
-           (str uri "/collections/" collection "/items")
-           {"f" "json" "msc_id" (station/id station)}))
+               (str uri "/collections/" collection "/items")
+               {"f" "json" "msc_id" (:id station)}))
 
 (defn- listed-properties
   "The properties of the one station RESPONSE, a clj-http response, lists,
@@ -241,10 +239,10 @@
   [^clojure.lang.IPersistentMap response]
   (if (served? response)
     (readings/swob-ml (:body response))
-    observation/unavailable))
+    nil))
 
 (defrecord ^{:doc "A source reading a station's SWOB-ML file from the Datamart at DATAMART-URI, finding the station through ECCC's API at URI, each request waited on for no longer than TIMEOUT-MS, reading a partner station's network by PARTNER-NETWORKS, and the hour by CLOCK. PARTNER-NETWORKS is an IPartnerNetworks (pyregence.api.partner-networks), and CLOCK a pyregence.clock/IClock. URI is ECCC's API base URI and DATAMART-URI the Datamart's, each with no trailing slash, e.g. \"https://api.weather.gc.ca\" and \"https://dd.weather.gc.ca\"."}
-  SwobMlSource [^String uri ^String datamart-uri ^long timeout-ms partner-networks clock]
+ SwobMlSource [^String uri ^String datamart-uri ^long timeout-ms partner-networks clock]
   source/ISource
   (retrieve! [this station]
     (->> (station-file-urls! this station)

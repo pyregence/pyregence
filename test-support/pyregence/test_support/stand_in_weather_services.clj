@@ -12,12 +12,8 @@
             [pyregence.api.source                :as source]
             [pyregence.api.source-registry       :as source-registry]
             [pyregence.clock                     :as clock]
-            [pyregence.datatypes.agency          :as agency]
             [pyregence.datatypes.moment          :as moment]
-            [pyregence.datatypes.observation     :as observation]
             [pyregence.datatypes.source-type     :as source-type]
-            [pyregence.datatypes.station         :as station]
-            [pyregence.datatypes.station-listing :as station-listing]
             [pyregence.runtime.world             :as world]
             [pyregence.weather-stations.readings :as readings])
   (:import [com.sun.net.httpserver HttpExchange HttpHandler HttpServer]
@@ -28,19 +24,15 @@
   "The stations the weather-station scenarios name, listed as ECCC and the
    National Weather Service list them. Called once, at startup, by
    `pyregence.test-support.acceptance-main`, to build the catalogue."
-  [(station-listing/->station-listing (station/->station agency/environment-canada "8102848")
-                                      "MECHANIC SETTLEMENT" -65.165 45.693611)
-   (station-listing/->station-listing (station/->station agency/environment-canada "BC_WMB_1029")
-                                      "FIVE MILE" -122.68889 50.91089)
-   (station-listing/->station-listing (station/->station agency/environment-canada "8205090")
-                                      "Shearwater" -63.50 44.64)
-   (station-listing/->station-listing (station/->station agency/national-weather-service "KSAC")
-                                      "Sacramento Executive Airport" -121.49 38.51)])
+  [{:agency :eccc :id "8102848" :name "MECHANIC SETTLEMENT" :longitude -65.165 :latitude 45.693611}
+   {:agency :eccc :id "BC_WMB_1029" :name "FIVE MILE" :longitude -122.68889 :latitude 50.91089}
+   {:agency :eccc :id "8205090" :name "Shearwater" :longitude -63.50 :latitude 44.64}
+   {:agency :nws :id "KSAC" :name "Sacramento Executive Airport" :longitude -121.49 :latitude 38.51}])
 
 ;; The acceptance suite names a provider by the word its scenarios use.
 (def ^:private providers
-  {agency/environment-canada       :eccc
-   agency/national-weather-service :nws})
+  {:eccc       :eccc
+   :nws :nws})
 
 ;; ... and a station by the word its scenarios use.
 (def ^:private scenario-stations
@@ -53,7 +45,7 @@
   "The word scenarios use for the provider running STATION, a station
    (pyregence.datatypes.station): :eccc or :nws."
   [station]
-  (providers (station/agency station)))
+  (providers (:agency station)))
 
 (defn- down?
   "Whether a scenario took down the provider running STATION, a station
@@ -81,13 +73,13 @@
    (pyregence.datatypes.station). ARRANGEMENT is the atom `shared-arrangement`
    makes."
   [^clojure.lang.Atom arrangement station]
-  (get @arrangement [(provider-of station) (scenario-stations (station/id station))]))
+  (get @arrangement [(provider-of station) (scenario-stations (:id station))]))
 
 (def ^:private captured-replies
   "What each agency's realtime service answered for one of its stations on
    2026-11-30, as it answered."
-  {agency/environment-canada       "pyregence/test_support/captured/swob_realtime_8102848.json"
-   agency/national-weather-service "pyregence/test_support/captured/nws_latest_observation_KSAC.json"})
+  {:eccc       "pyregence/test_support/captured/swob_realtime_8102848.json"
+   :nws "pyregence/test_support/captured/nws_latest_observation_KSAC.json"})
 
 (defn captured-readings
   "Called once, at startup, by `pyregence.test-support.acceptance-main`: the
@@ -95,10 +87,10 @@
    them. Answers with a map from each agency (pyregence.datatypes.agency) to
    its readings."
   []
-  {agency/environment-canada       (-> (get captured-replies agency/environment-canada) io/resource slurp
-                                       readings/swob-realtime observation/readings)
-   agency/national-weather-service (-> (get captured-replies agency/national-weather-service) io/resource slurp
-                                       readings/nws-latest observation/readings)})
+  {:eccc       (-> (get captured-replies :eccc) io/resource slurp
+                   readings/swob-realtime :readings)
+   :nws (-> (get captured-replies :nws) io/resource slurp
+            readings/nws-latest :readings)})
 
 (defn- observation-at
   "The readings captured from STATION's agency, as observed at AT-MS, a long
@@ -107,8 +99,8 @@
    (pyregence.datatypes.agency) to its captured readings, as
    `captured-readings` answers."
   [^clojure.lang.IPersistentMap captured station ^long at-ms]
-  (observation/->observation (moment/iso-8601 (moment/->moment at-ms))
-                             (get captured (station/agency station))))
+  {:observed-at (moment/iso-8601 (moment/->moment at-ms))
+   :readings (get captured (:agency station))})
 
 (defn- realtime-observation
   "What the realtime service reports for STATION: nothing while its provider is
@@ -122,9 +114,9 @@
         for-provider (get @arrangement (provider-of station))]
     (cond
       (not-answering? for-provider)     (do (wait-for-release! for-provider)
-                                            observation/unavailable)
-      (down? arrangement station)       observation/unavailable
-      (= :no-observation arranged)      observation/unavailable
+                                            nil)
+      (down? arrangement station)       nil
+      (= :no-observation arranged)      nil
       (and (vector? arranged)
            (= :stopped-updating
               (first arranged)))        (observation-at captured station (second arranged))
@@ -216,9 +208,9 @@
    stopped updating, and otherwise one observed now, as CLOCK, a
    pyregence.clock/IClock, reckons it."
   [^clojure.lang.Atom arrangement clock ^String msc-id]
-  (let [station  (station/->station agency/environment-canada msc-id)
+  (let [station  {:agency :eccc :id msc-id}
         arranged (arranged-for arrangement station)
-        captured (slurp (io/resource (get captured-replies agency/environment-canada)))]
+        captured (slurp (io/resource (get captured-replies :eccc)))]
     (cond
       (= :no-observation arranged)        (served (json/write-str {"type" "FeatureCollection" "features" []}))
       (and (vector? arranged)

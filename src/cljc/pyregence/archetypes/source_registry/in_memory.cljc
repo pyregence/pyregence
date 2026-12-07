@@ -3,7 +3,6 @@
   (:require [pyregence.api.source           :as source]
             [pyregence.api.source-group     :as source-group]
             [pyregence.api.source-registry  :as source-registry]
-            [pyregence.datatypes.observation :as observation]
             [pyregence.datatypes.strategy    :as strategy]))
 
 (defn- observation-through
@@ -30,7 +29,7 @@
                 (when (strategy/accepts? a-strategy observation)
                   observation)))
             tries)
-      observation/unavailable))
+      nil))
 
 (defn- group-of
   "The sources SOURCE-REGISTRY, an ISourceRegistry, holds under the
@@ -52,7 +51,7 @@
       (first-accepted source-registry tries station))))
 
 (defrecord ^{:doc "A source registry holding each source-type's source in SOURCES, an atom of a map from source type (pyregence.datatypes.source-type) to ISource."}
-  InMemorySourceRegistry [^clojure.lang.Atom sources]
+ InMemorySourceRegistry [^clojure.lang.Atom sources]
   source-registry/ISourceRegistry
   (register! [this source-type source]
     (swap! sources assoc source-type source)

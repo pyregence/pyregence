@@ -6,9 +6,6 @@
             [pyregence.archetypes.source                          :as arch.source]
             [pyregence.archetypes.source.swob-ml                  :as arch.source.swob-ml]
             [pyregence.clock                                      :as clock]
-            [pyregence.datatypes.agency                           :as agency]
-            [pyregence.datatypes.observation                      :as observation]
-            [pyregence.datatypes.station                          :as station]
             [pyregence.wiring                                     :as wiring])
   (:import [com.sun.net.httpserver HttpHandler HttpServer]
            [java.net InetSocketAddress]))
@@ -73,12 +70,12 @@
                                         (reify
                                           clock/IClock
                                           (now-ms [_] 1796070600000)))))
-        (is (= (observation/->observation "2026-11-30T20:00:00.000Z"
-                                          {:air-temperature   {:value 6.8 :unit "°C"}
-                                           :relative-humidity {:value 100 :unit "%"}})
+        (is (= {:observed-at "2026-11-30T20:00:00.000Z"
+                :readings {:air-temperature   {:value 6.8 :unit "°C"}
+                           :relative-humidity {:value 100 :unit "%"}}}
                (source/retrieve! (arch.source/=>Source uri
                                                        1000)
-                                 (station/->station agency/environment-canada "8102848")))))
+                                 {:agency :eccc :id "8102848"}))))
       (finally
         (.stop eccc 0)))))
 
@@ -152,12 +149,12 @@
                                         (reify
                                           clock/IClock
                                           (now-ms [_] 1796070600000)))))
-        (is (= (observation/->observation "2026-11-30T20:00:00.000Z"
-                                          {:air-temperature   {:value -3.2 :unit "°C"}
-                                           :relative-humidity {:value 88 :unit "%"}})
+        (is (= {:observed-at "2026-11-30T20:00:00.000Z"
+                :readings {:air-temperature   {:value -3.2 :unit "°C"}
+                           :relative-humidity {:value 88 :unit "%"}}}
                (source/retrieve! (arch.source/=>Source uri
                                                        1000)
-                                 (station/->station agency/environment-canada "BC_WMB_1029")))))
+                                 {:agency :eccc :id "BC_WMB_1029"}))))
       (finally
         (.stop eccc 0)))))
 
@@ -230,12 +227,12 @@
                                         (reify
                                           clock/IClock
                                           (now-ms [_] 1796085000000)))))
-        (is (= (observation/->observation "2026-11-30T23:00:00.000Z"
-                                          {:air-temperature   {:value -3.2 :unit "°C"}
-                                           :relative-humidity {:value 88 :unit "%"}})
+        (is (= {:observed-at "2026-11-30T23:00:00.000Z"
+                :readings {:air-temperature   {:value -3.2 :unit "°C"}
+                           :relative-humidity {:value 88 :unit "%"}}}
                (source/retrieve! (arch.source/=>Source uri
                                                        1000)
-                                 (station/->station agency/environment-canada "BC_WMB_1029")))))
+                                 {:agency :eccc :id "BC_WMB_1029"}))))
       (finally
         (.stop eccc 0)))))
 
@@ -307,10 +304,9 @@
                                         (reify
                                           clock/IClock
                                           (now-ms [_] 1796070600000)))))
-        (is (= observation/unavailable
-               (source/retrieve! (arch.source/=>Source uri
+        (is (nil? (source/retrieve! (arch.source/=>Source uri
                                                        1000)
-                                 (station/->station agency/environment-canada "BC_WMB_1029")))))
+                                 {:agency :eccc :id "BC_WMB_1029"}))))
       (finally
         (.stop eccc 0)))))
 
@@ -332,10 +328,9 @@
                                       (reify
                                         clock/IClock
                                         (now-ms [_] 1796070600000)))))
-      (is (= observation/unavailable
-             (source/retrieve! (arch.source/=>Source uri
+      (is (nil? (source/retrieve! (arch.source/=>Source uri
                                                      1000)
-                               (station/->station agency/environment-canada "8102848")))))))
+                               {:agency :eccc :id "8102848"}))))))
 
 (deftest the-datamart-is-told-who-is-asking
   ;; The MSC open-data usage policy asks for a meaningful User-Agent.
@@ -379,7 +374,7 @@
                                           (now-ms [_] 1796070600000)))))
         (source/retrieve! (arch.source/=>Source uri
                                                 1000)
-                          (station/->station agency/environment-canada "8102848"))
+                          {:agency :eccc :id "8102848"})
         (is (= "(pyrecast.org, support@sig-gis.com)" @asked-by)))
       (finally
         (.stop eccc 0)))))

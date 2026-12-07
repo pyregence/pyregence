@@ -4,9 +4,6 @@
             [pyregence.api.source                                 :as source]
             [pyregence.archetypes.source                          :as arch.source]
             [pyregence.archetypes.source.nws-latest-observation   :as arch.source.nws-latest-observation]
-            [pyregence.datatypes.agency                           :as agency]
-            [pyregence.datatypes.observation                      :as observation]
-            [pyregence.datatypes.station                          :as station]
             [pyregence.wiring                                     :as wiring])
   (:import [com.sun.net.httpserver HttpHandler HttpServer]
            [java.net InetSocketAddress]))
@@ -45,12 +42,12 @@
                                       (.write body reply))))))
               (.start))]
     (try
-      (is (= (observation/->observation "2026-11-09T21:10:00+00:00"
-                                        {:air-temperature   {:value 22 :unit "°C"}
-                                         :relative-humidity {:value 46.465665330029 :unit "%"}})
+      (is (= {:observed-at "2026-11-09T21:10:00+00:00"
+              :readings {:air-temperature   {:value 22 :unit "°C"}
+                         :relative-humidity {:value 46.465665330029 :unit "%"}}}
              (source/retrieve! (arch.source/=>Source (str "http://127.0.0.1:" (.getPort (.getAddress nws)))
                                                      1000)
-                               (station/->station agency/national-weather-service "KSAC"))))
+                               {:agency :nws :id "KSAC"})))
       (finally
         (.stop nws 0)))))
 
@@ -71,10 +68,9 @@
                                       (.write body reply))))))
               (.start))]
     (try
-      (is (= observation/unavailable
-             (source/retrieve! (arch.source/=>Source (str "http://127.0.0.1:" (.getPort (.getAddress nws)))
+      (is (nil? (source/retrieve! (arch.source/=>Source (str "http://127.0.0.1:" (.getPort (.getAddress nws)))
                                                      1000)
-                               (station/->station agency/national-weather-service "KSAC"))))
+                               {:agency :nws :id "KSAC"})))
       (finally
         (.stop nws 0)))))
 
@@ -83,10 +79,9 @@
               (.start))
         uri (str "http://127.0.0.1:" (.getPort (.getAddress nws)))]
     (.stop nws 0)
-    (is (= observation/unavailable
-           (source/retrieve! (arch.source/=>Source uri
+    (is (nil? (source/retrieve! (arch.source/=>Source uri
                                                    1000)
-                             (station/->station agency/national-weather-service "KSAC"))))))
+                             {:agency :nws :id "KSAC"})))))
 
 (deftest the-national-weather-service-is-told-who-is-asking
   ;; api.weather.gov asks every client to name itself in its User-Agent, as
@@ -104,7 +99,7 @@
     (try
       (source/retrieve! (arch.source/=>Source (str "http://127.0.0.1:" (.getPort (.getAddress nws)))
                                               1000)
-                        (station/->station agency/national-weather-service "KSAC"))
+                        {:agency :nws :id "KSAC"})
       (is (= "(pyrecast.org, support@sig-gis.com)" @asked-by))
       (finally
         (.stop nws 0)))))

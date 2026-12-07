@@ -5,35 +5,31 @@
             [pyregence.api.source-group          :as source-group]
             [pyregence.api.source-registry       :as source-registry]
             [pyregence.api.station-catalogue     :as station-catalogue]
-            [pyregence.datatypes.agency          :as agency]
             [pyregence.datatypes.moment          :as moment]
-            [pyregence.datatypes.observation     :as observation]
             [pyregence.datatypes.source-type     :as source-type]
             [pyregence.datatypes.strategy        :as strategy]
-            [pyregence.datatypes.station         :as station]
-            [pyregence.datatypes.station-listing :as station-listing]
             [pyregence.clock                     :as clock]
             [pyregence.runtime.world             :as world]))
 
 (def ^:private property-keys
   "The keys each agency's stations are read under by the page, which takes
    them from the agency's own replies."
-  {agency/environment-canada       {:id :msc_id            :name :name_en}
-   agency/national-weather-service {:id :stationIdentifier :name :name}})
+  {:eccc       {:id :msc_id            :name :name_en}
+   :nws {:id :stationIdentifier :name :name}})
 
 (defn- as-feature
   "LISTING, a station listing (pyregence.datatypes.station-listing), as one
    GeoJSON feature, in the properties the page reads."
   [listing]
-  (let [station                     (station-listing/station listing)
-        {id-key :id name-key :name} (property-keys (station/agency station))]
+  (let [station                     (select-keys listing [:agency :id])
+        {id-key :id name-key :name} (property-keys (:agency station))]
     {:type       "Feature"
      :geometry   {:type        "Point"
-                  :coordinates [(station-listing/longitude listing) (station-listing/latitude listing)]}
-     :properties {id-key     (station/id station)
-                  name-key   (station-listing/station-name listing)
-                  :longitude (station-listing/longitude listing)
-                  :latitude  (station-listing/latitude listing)}}))
+                  :coordinates [(:longitude listing) (:latitude listing)]}
+     :properties {id-key     (:id station)
+                  name-key   (:name listing)
+                  :longitude (:longitude listing)
+                  :latitude  (:latitude listing)}}))
 
 (defn- feature-collection
   "FEATURES as one GeoJSON feature collection. FEATURES are GeoJSON feature
@@ -97,7 +93,7 @@
       :longitude -121.49 :latitude 38.51}"
   [^clojure.lang.IPersistentMap properties]
   (let [agency (agency-whose-id-is-in properties)]
-    (station/->station agency (get properties (id-key agency)))))
+    {:agency agency :id (get properties (id-key agency))}))
 
 (def ^:private realtime-max-age-ms
   "How old a realtime observation may be and still count as current. ECCC's
@@ -109,9 +105,9 @@
   "Where each agency's stations are observed, in the order they are tried,
    each with how it is tried as of NOW, a moment (pyregence.datatypes.moment)."
   [now]
-  {agency/environment-canada       [[source-type/swob-realtime (strategy/once-if-current-at now realtime-max-age-ms)]
-                                    [source-type/swob-ml strategy/once]]
-   agency/national-weather-service [[source-type/nws-latest-observation strategy/once]]})
+  {:eccc       [[source-type/swob-realtime (strategy/once-if-current-at now realtime-max-age-ms)]
+                [source-type/swob-ml strategy/once]]
+   :nws [[source-type/nws-latest-observation strategy/once]]})
 
 (defn station-sources
   "STATION's sources in SOURCE-REGISTRY, an ISourceRegistry, tried in turn as
@@ -121,7 +117,7 @@
   (reduce (fn [group [a-source-type a-strategy]]
             (source-group/with-source-type group a-source-type a-strategy))
           (source-registry/get-source-group source-registry)
-          (get (source-tries now) (station/agency station))))
+          (get (source-tries now) (:agency station))))
 
 (def ^:private observed
   "The status the page shows a station under when it has an observation."
@@ -137,8 +133,8 @@
    Weather Station Tool shows it."
   [observation]
   {:observation-status observed
-   :observed-at        (observation/observed-at observation)
-   :readings           (observation/readings observation)})
+   :observed-at        (:observed-at observation)
+   :readings           (:readings observation)})
 
 (defn deadline-passed?
   "Whether, at NOW, an observation asked for at ASKED has missed its
@@ -188,7 +184,7 @@
 
           (deadline-passed? asked (now-on clock) observation-deadline-ms)
           (do (future-cancel lookup)
-              observation/unavailable)
+              nil)
 
           :else
           (recur))))))
@@ -200,7 +196,7 @@
    as CLOCK, a pyregence.clock/IClock, reckons it."
   [clock source station]
   (let [observation (retrieved-by-the-deadline! clock source station)]
-    (if (observation/observed? observation)
+    (if (some? observation)
       (observed-for-the-page observation)
       {:observation-status service-unavailable})))
 

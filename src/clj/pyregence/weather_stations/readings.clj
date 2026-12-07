@@ -1,11 +1,10 @@
 (ns pyregence.weather-stations.readings
   "Each agency's reply read into an observation: {:observed-at \"2026-11-06T17:00:00.000Z\"
    :readings {:air-temperature {:value 15.1 :unit \"°C\"}}}. A reply without
-   an observation in it reads as unreadable."
+   an observation in it reads as nil."
   (:require [clojure.data.json               :as json]
             [clojure.data.xml                :as xml]
-            [clojure.string                  :as str]
-            [pyregence.datatypes.observation :as observation]))
+            [clojure.string                  :as str]))
 
 (def ^:private unit-symbols
   "How the panel writes each unit, by every spelling an agency uses for it.
@@ -103,14 +102,12 @@
                                :when (= :element (:tag node))]
                            [(keyword (-> node :attrs :name)) (:attrs node)]))
                    (catch Exception _ {}))]
-    (if-let [observed-at (get-in elements [:date_tm :value])]
-      (observation/->observation
-       observed-at
-       (swob-readings (fn [element-name]
-                        (let [{:keys [value uom]} (elements element-name)]
-                          (when-let [n (and value (or (parse-long value) (parse-double value)))]
-                            (reading n uom))))))
-      observation/unreadable)))
+    (when-let [observed-at (get-in elements [:date_tm :value])]
+      {:observed-at observed-at
+       :readings (swob-readings (fn [element-name]
+                                  (let [{:keys [value uom]} (elements element-name)]
+                                    (when-let [n (and value (or (parse-long value) (parse-double value)))]
+                                      (reading n uom)))))})))
 
 (defn swob-realtime
   "The observation in ECCC's swob-realtime reply, a GeoJSON FeatureCollection
@@ -118,14 +115,12 @@
    unit under `<name>-uom`."
   [^String body]
   (let [properties (-> (json/read-str body :key-fn keyword) :features first :properties)]
-    (if-let [observed-at (:date_tm-value properties)]
-      (observation/->observation
-       observed-at
-       (swob-readings (fn [element-name]
-                        (let [value (get properties element-name)]
-                          (when (number? value)
-                            (reading value (get properties (keyword (str (name element-name) "-uom")))))))))
-      observation/unreadable)))
+    (when-let [observed-at (:date_tm-value properties)]
+      {:observed-at observed-at
+       :readings (swob-readings (fn [element-name]
+                                  (let [value (get properties element-name)]
+                                    (when (number? value)
+                                      (reading value (get properties (keyword (str (name element-name) "-uom"))))))))})))
 
 (def ^:private nws-property->reading
   "NWS properties that measure what one of ECCC's readings measures, so a
@@ -148,12 +143,10 @@
    whose measured properties are maps of :value and :unitCode."
   [^String body]
   (let [properties (:properties (json/read-str body :key-fn keyword))]
-    (if-let [observed-at (and (:stationId properties) (:timestamp properties))]
-      (observation/->observation
-       observed-at
-       (into {}
-             (keep (fn [[property {:keys [value unitCode]}]]
-                     (when (number? value)
-                       [(nws-reading-name property) (reading value unitCode)])))
-             (filter (comp map? val) properties)))
-      observation/unreadable)))
+    (when-let [observed-at (and (:stationId properties) (:timestamp properties))]
+      {:observed-at observed-at
+       :readings (into {}
+                       (keep (fn [[property {:keys [value unitCode]}]]
+                               (when (number? value)
+                                 [(nws-reading-name property) (reading value unitCode)])))
+                       (filter (comp map? val) properties))})))

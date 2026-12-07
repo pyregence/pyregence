@@ -4,9 +4,6 @@
             [pyregence.api.station-list-parser                           :as station-list-parser]
             [pyregence.archetypes.station-list-parser                    :as arch.station-list-parser]
             [pyregence.archetypes.station-list-parser.environment-canada :as arch.station-list-parser.environment-canada]
-            [pyregence.datatypes.agency                                  :as agency]
-            [pyregence.datatypes.station                                 :as station]
-            [pyregence.datatypes.station-listing                         :as station-listing]
             [pyregence.wiring                                            :as wiring]))
 
 (use-fixtures :each (fn [f]
@@ -18,10 +15,7 @@
                         (f))))
 
 (deftest each-station-eccc-lists-is-listed-by-its-name-and-place
-  (is (= [(station-listing/->station-listing (station/->station agency/environment-canada "8205092")
-                                             "SHEARWATER RCS"
-                                             -63.51489
-                                             44.63592)]
+  (is (= [{:agency :eccc :id "8205092" :name "SHEARWATER RCS" :longitude -63.51489 :latitude 44.63592}]
          (station-list-parser/parse-station-list
           (arch.station-list-parser/=>StationListParser)
           (json/write-str
@@ -55,10 +49,7 @@
                          "href" "https://api.weather.gc.ca/collections/swob-stations/items?offset=2&lang=en&limit=2"}]})))))
 
 (deftest each-partner-station-eccc-lists-is-listed-by-its-english-name
-  (is (= [(station-listing/->station-listing (station/->station agency/environment-canada "DFO_AZMP-HLX")
-                                             "Halifax"
-                                             -63.317
-                                             44.267)]
+  (is (= [{:agency :eccc :id "DFO_AZMP-HLX" :name "Halifax" :longitude -63.317 :latitude 44.267}]
          (station-list-parser/parse-station-list
           (arch.station-list-parser/=>StationListParser)
           (json/write-str

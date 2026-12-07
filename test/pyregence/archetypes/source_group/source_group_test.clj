@@ -5,11 +5,8 @@
             [pyregence.api.source-registry                  :as source-registry]
             [pyregence.archetypes.source-registry           :as arch.source-registry]
             [pyregence.archetypes.source-registry.in-memory :as arch.source-registry.in-memory]
-            [pyregence.datatypes.agency                     :as agency]
             [pyregence.datatypes.moment                     :as moment]
-            [pyregence.datatypes.observation                :as observation]
             [pyregence.datatypes.source-type                :as source-type]
-            [pyregence.datatypes.station                    :as station]
             [pyregence.datatypes.strategy                   :as strategy]
             [pyregence.wiring                               :as wiring]))
 
@@ -53,72 +50,71 @@
   (let [swob-realtime-source (reify
                                source/ISource
                                (retrieve! [_ _station]
-                                 (observation/->observation "2026-11-06T17:00:00.000Z"
-                                                            {:air-temperature   {:value 15.1 :unit "°C"}
-                                                             :relative-humidity {:value 100 :unit "%"}})))
+                                 {:observed-at "2026-11-06T17:00:00.000Z"
+                                  :readings {:air-temperature   {:value 15.1 :unit "°C"}
+                                             :relative-humidity {:value 100 :unit "%"}}}))
         registry             (-> (arch.source-registry/=>SourceRegistry)
                                  (source-registry/register! source-type/swob-realtime swob-realtime-source))
         source-group         (-> (source-registry/get-source-group registry)
                                  (source-group/with-source-type source-type/swob-realtime strategy/once))
-        mechanic-settlement  (station/->station agency/environment-canada "8102848")]
-    (is (= (observation/->observation "2026-11-06T17:00:00.000Z"
-                                      {:air-temperature   {:value 15.1 :unit "°C"}
-                                       :relative-humidity {:value 100 :unit "%"}})
+        mechanic-settlement  {:agency :eccc :id "8102848"}]
+    (is (= {:observed-at "2026-11-06T17:00:00.000Z"
+            :readings {:air-temperature   {:value 15.1 :unit "°C"}
+                       :relative-humidity {:value 100 :unit "%"}}}
            (source/retrieve! source-group mechanic-settlement)))))
 
 (deftest when-every-source-is-unavailable-a-source-group-answers-unavailable
   (let [unreachable-source  (reify
                               source/ISource
                               (retrieve! [_ _station]
-                                observation/unavailable))
+                                nil))
         unreadable-source   (reify
                               source/ISource
                               (retrieve! [_ _station]
-                                observation/unreadable))
+                                nil))
         registry            (-> (arch.source-registry/=>SourceRegistry)
                                 (source-registry/register! source-type/swob-realtime unreachable-source)
                                 (source-registry/register! source-type/swob-ml unreadable-source))
         source-group        (-> (source-registry/get-source-group registry)
                                 (source-group/with-source-type source-type/swob-realtime strategy/once)
                                 (source-group/with-source-type source-type/swob-ml strategy/once))
-        mechanic-settlement (station/->station agency/environment-canada "8102848")]
-    (is (= observation/unavailable
-           (source/retrieve! source-group mechanic-settlement)))))
+        mechanic-settlement {:agency :eccc :id "8102848"}]
+    (is (nil? (source/retrieve! source-group mechanic-settlement)))))
 
 (deftest when-its-first-source-is-unavailable-a-source-group-answers-with-the-next
   (let [unreachable-source  (reify
                               source/ISource
                               (retrieve! [_ _station]
-                                observation/unavailable))
+                                nil))
         fallback-source     (reify
                               source/ISource
                               (retrieve! [_ _station]
-                                (observation/->observation "2026-11-06T17:00:00.000Z"
-                                                           {:air-temperature   {:value 15.1 :unit "°C"}
-                                                            :relative-humidity {:value 100 :unit "%"}})))
+                                {:observed-at "2026-11-06T17:00:00.000Z"
+                                 :readings {:air-temperature   {:value 15.1 :unit "°C"}
+                                            :relative-humidity {:value 100 :unit "%"}}}))
         registry            (-> (arch.source-registry/=>SourceRegistry)
                                 (source-registry/register! source-type/swob-realtime unreachable-source)
                                 (source-registry/register! source-type/swob-ml fallback-source))
         source-group        (-> (source-registry/get-source-group registry)
                                 (source-group/with-source-type source-type/swob-realtime strategy/once)
                                 (source-group/with-source-type source-type/swob-ml strategy/once))
-        mechanic-settlement (station/->station agency/environment-canada "8102848")]
-    (is (= (observation/->observation "2026-11-06T17:00:00.000Z"
-                                      {:air-temperature   {:value 15.1 :unit "°C"}
-                                       :relative-humidity {:value 100 :unit "%"}})
+        mechanic-settlement {:agency :eccc :id "8102848"}]
+    (is (= {:observed-at "2026-11-06T17:00:00.000Z"
+            :readings {:air-temperature   {:value 15.1 :unit "°C"}
+                       :relative-humidity {:value 100 :unit "%"}}}
            (source/retrieve! source-group mechanic-settlement)))))
 
 (deftest a-source-group-passes-over-an-answer-its-source-strategy-does-not-accept
   (let [stale-source       (reify
                              source/ISource
                              (retrieve! [_ _station]
-                               (observation/->observation "2026-11-03T17:00:00Z"
-                                                          {:air-temperature {:value 9.0 :unit "°C"}})))
+                               {:observed-at "2026-11-03T17:00:00Z"
+                                :readings {:air-temperature {:value 9.0 :unit "°C"}}}))
         current-source     (reify
                              source/ISource
                              (retrieve! [_ _station]
-                               (observation/->observation "2026-11-06T16:00:00Z"
-                                                          {:air-temperature {:value 15.1 :unit "°C"}})))
+                               {:observed-at "2026-11-06T16:00:00Z"
+                                :readings {:air-temperature {:value 15.1 :unit "°C"}}}))
         registry           (-> (arch.source-registry/=>SourceRegistry)
                                (source-registry/register! source-type/swob-realtime stale-source)
                                (source-registry/register! source-type/swob-ml current-source))
@@ -127,7 +123,7 @@
                                  (strategy/once-if-current-at (moment/from-iso-8601 "2026-11-06T17:00:00Z")
                                                               (* 2 60 60 1000)))
                                (source-group/with-source-type source-type/swob-ml strategy/once))
-        shearwater         (station/->station agency/environment-canada "8205090")]
-    (is (= (observation/->observation "2026-11-06T16:00:00Z"
-                                      {:air-temperature {:value 15.1 :unit "°C"}})
+        shearwater         {:agency :eccc :id "8205090"}]
+    (is (= {:observed-at "2026-11-06T16:00:00Z"
+            :readings {:air-temperature {:value 15.1 :unit "°C"}}}
            (source/retrieve! source-group shearwater)))))

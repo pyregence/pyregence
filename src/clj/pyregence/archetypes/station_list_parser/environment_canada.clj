@@ -3,10 +3,7 @@
    swob-partner-stations collections send them: a GeoJSON feature collection,
    one feature per station."
   (:require [clojure.data.json                   :as json]
-            [pyregence.api.station-list-parser   :as station-list-parser]
-            [pyregence.datatypes.agency          :as agency]
-            [pyregence.datatypes.station         :as station]
-            [pyregence.datatypes.station-listing :as station-listing]))
+            [pyregence.api.station-list-parser   :as station-list-parser]))
 
 (defn- read-reply
   "REPLY read into maps with keyword keys. REPLY is one page of an ECCC station
@@ -52,13 +49,10 @@
    such as \"Halifax\"."
   [{{[longitude latitude] :coordinates}                       :geometry
     {station-id :msc_id core-name :name partner-name :name_en} :properties}]
-  (station-listing/->station-listing (station/->station agency/environment-canada station-id)
-                                     (or core-name partner-name)
-                                     longitude
-                                     latitude))
+  {:agency :eccc :id station-id :name (or core-name partner-name) :longitude longitude :latitude latitude})
 
 (defrecord ^{:doc "A station list parser reading ECCC's GeoJSON."}
-  EnvironmentCanadaStationListParser []
+ EnvironmentCanadaStationListParser []
   station-list-parser/IStationListParser
   (parse-station-list [_ reply]
     (->> (features reply)

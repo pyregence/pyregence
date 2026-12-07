@@ -12,7 +12,6 @@
    [pyregence.archetypes.station-list-parser.national-weather-service :as arch.station-list-parser.national-weather-service]
    [pyregence.clock                                            :as clock]
    [pyregence.datatypes.source-type                            :as source-type]
-   [pyregence.datatypes.station-list                           :as station-list]
    [pyregence.runtime.world                                    :as world]
    [pyregence.sentry                                           :as sentry]
    [pyregence.wiring                                           :as wiring]
@@ -46,17 +45,17 @@
    as \"https://api.weather.gov\"; and :request-timeout-ms, a whole number of
    milliseconds, such as 10000."
   [{:keys [eccc-api-uri nws-api-uri]}]
-  [(station-list/->station-list (str eccc-api-uri "/collections/swob-stations/items?f=json&lang=en&limit=5000")
-                                (arch.station-list-parser.environment-canada/StationListParser)
-                                {"User-Agent" asked-by})
-   (station-list/->station-list (str eccc-api-uri "/collections/swob-partner-stations/items?f=json&lang=en&limit=5000")
-                                (arch.station-list-parser.environment-canada/StationListParser)
-                                {"User-Agent" asked-by})
-   (station-list/->station-list (str nws-api-uri "/stations")
-                                (arch.station-list-parser.national-weather-service/StationListParser #{"MesoWest" "RAWS" "ASOS"}
-                                                                                                     #{"0007W"})
-                                {"User-Agent"    asked-by
-                                 "Feature-Flags" "obs_station_provider"})])
+  [{:first-page (str eccc-api-uri "/collections/swob-stations/items?f=json&lang=en&limit=5000")
+    :parser (arch.station-list-parser.environment-canada/StationListParser)
+    :headers {"User-Agent" asked-by}}
+   {:first-page (str eccc-api-uri "/collections/swob-partner-stations/items?f=json&lang=en&limit=5000")
+    :parser (arch.station-list-parser.environment-canada/StationListParser)
+    :headers {"User-Agent" asked-by}}
+   {:first-page (str nws-api-uri "/stations")
+    :parser (arch.station-list-parser.national-weather-service/StationListParser #{"MesoWest" "RAWS" "ASOS"}
+                                                                                 #{"0007W"})
+    :headers {"User-Agent"    asked-by
+              "Feature-Flags" "obs_station_provider"}}])
 
 (defn weather-station-world
   "Everything the weather stations reach in production, from where each agency

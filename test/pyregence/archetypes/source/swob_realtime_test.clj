@@ -5,9 +5,6 @@
             [pyregence.api.source                                 :as source]
             [pyregence.archetypes.source                          :as arch.source]
             [pyregence.archetypes.source.swob-realtime            :as arch.source.swob-realtime]
-            [pyregence.datatypes.agency                           :as agency]
-            [pyregence.datatypes.observation                      :as observation]
-            [pyregence.datatypes.station                          :as station]
             [pyregence.wiring                                     :as wiring])
   (:import [com.sun.net.httpserver HttpHandler HttpServer]
            [java.net InetSocketAddress]))
@@ -66,12 +63,12 @@
                                                (.write body reply))))))
                        (.start))]
     (try
-      (is (= (observation/->observation "2026-11-06T17:00:00.000Z"
-                                        {:air-temperature   {:value 15.1 :unit "°C"}
-                                         :relative-humidity {:value 100 :unit "%"}})
+      (is (= {:observed-at "2026-11-06T17:00:00.000Z"
+              :readings {:air-temperature   {:value 15.1 :unit "°C"}
+                         :relative-humidity {:value 100 :unit "%"}}}
              (source/retrieve! (arch.source/=>Source (str "http://127.0.0.1:" (.getPort (.getAddress eccc)))
                                                      1000)
-                               (station/->station agency/environment-canada "8102848"))))
+                               {:agency :eccc :id "8102848"})))
       (finally
         (.stop eccc 0)))))
 
@@ -97,7 +94,7 @@
     (try
       (source/retrieve! (arch.source/=>Source (str "http://127.0.0.1:" (.getPort (.getAddress eccc)))
                                               1000)
-                        (station/->station agency/environment-canada "8102848"))
+                        {:agency :eccc :id "8102848"})
       (is (= "1" (get @asked "limit")))
       (finally
         (.stop eccc 0)))))
@@ -112,10 +109,9 @@
                                    (.close exchange))))
                (.start))]
     (try
-      (is (= observation/unavailable
-             (source/retrieve! (arch.source/=>Source (str "http://127.0.0.1:" (.getPort (.getAddress eccc)))
+      (is (nil? (source/retrieve! (arch.source/=>Source (str "http://127.0.0.1:" (.getPort (.getAddress eccc)))
                                                      1000)
-                               (station/->station agency/environment-canada "8102848"))))
+                               {:agency :eccc :id "8102848"})))
       (finally
         (.stop eccc 0)))))
 
@@ -124,10 +120,9 @@
                (.start))
         uri  (str "http://127.0.0.1:" (.getPort (.getAddress eccc)))]
     (.stop eccc 0)
-    (is (= observation/unavailable
-           (source/retrieve! (arch.source/=>Source uri
+    (is (nil? (source/retrieve! (arch.source/=>Source uri
                                                    1000)
-                             (station/->station agency/environment-canada "8102848"))))))
+                             {:agency :eccc :id "8102848"})))))
 
 (deftest ecccs-realtime-collection-is-told-who-is-asking
   ;; The MSC open-data usage policy asks for a meaningful User-Agent.
@@ -144,7 +139,7 @@
     (try
       (source/retrieve! (arch.source/=>Source (str "http://127.0.0.1:" (.getPort (.getAddress eccc)))
                                               1000)
-                        (station/->station agency/environment-canada "8102848"))
+                        {:agency :eccc :id "8102848"})
       (is (= "(pyrecast.org, support@sig-gis.com)" @asked-by))
       (finally
         (.stop eccc 0)))))

@@ -3,9 +3,6 @@
             [pyregence.api.station-catalogue                  :as station-catalogue]
             [pyregence.archetypes.station-catalogue           :as arch.station-catalogue]
             [pyregence.archetypes.station-catalogue.in-memory :as arch.station-catalogue.in-memory]
-            [pyregence.datatypes.agency                       :as agency]
-            [pyregence.datatypes.station                      :as station]
-            [pyregence.datatypes.station-listing              :as station-listing]
             [pyregence.wiring                                 :as wiring]))
 
 (use-fixtures :each (fn [f]
@@ -21,10 +18,7 @@
        (arch.station-catalogue/=>StationCatalogue))))
 
 (deftest a-catalogue-lists-the-stations-it-was-given
-  (let [mechanic-settlement (station-listing/->station-listing (station/->station agency/environment-canada "8102848")
-                                                               "MECHANIC SETTLEMENT"
-                                                               -65.165
-                                                               45.693611)]
+  (let [mechanic-settlement {:agency :eccc :id "8102848" :name "MECHANIC SETTLEMENT" :longitude -65.165 :latitude 45.693611}]
     (wiring/with-wiring
       (reify
         wiring/IWiring

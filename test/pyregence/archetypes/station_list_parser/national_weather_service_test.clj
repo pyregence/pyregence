@@ -4,9 +4,6 @@
             [pyregence.api.station-list-parser                                 :as station-list-parser]
             [pyregence.archetypes.station-list-parser                          :as arch.station-list-parser]
             [pyregence.archetypes.station-list-parser.national-weather-service :as arch.station-list-parser.national-weather-service]
-            [pyregence.datatypes.agency                                        :as agency]
-            [pyregence.datatypes.station                                       :as station]
-            [pyregence.datatypes.station-listing                               :as station-listing]
             [pyregence.wiring                                                  :as wiring]))
 
 (use-fixtures :each (fn [f]
@@ -18,10 +15,7 @@
                         (f))))
 
 (deftest each-station-the-national-weather-service-lists-is-listed-by-its-name-and-place
-  (is (= [(station-listing/->station-listing (station/->station agency/national-weather-service "KSAC")
-                                             "Sacramento Executive Airport"
-                                             -121.49
-                                             38.51)]
+  (is (= [{:agency :nws :id "KSAC" :name "Sacramento Executive Airport" :longitude -121.49 :latitude 38.51}]
          (station-list-parser/parse-station-list
           (arch.station-list-parser/=>StationListParser)
           (json/write-str

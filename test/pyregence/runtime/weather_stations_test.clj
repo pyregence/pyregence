@@ -9,12 +9,8 @@
             [pyregence.archetypes.station-catalogue           :as arch.station-catalogue]
             [pyregence.archetypes.station-catalogue.in-memory :as arch.station-catalogue.in-memory]
             [pyregence.clock                                  :as clock]
-            [pyregence.datatypes.agency                       :as agency]
             [pyregence.datatypes.moment                       :as moment]
-            [pyregence.datatypes.observation                  :as observation]
             [pyregence.datatypes.source-type                  :as source-type]
-            [pyregence.datatypes.station                      :as station]
-            [pyregence.datatypes.station-listing              :as station-listing]
             [pyregence.runtime.weather-stations               :as weather-stations]
             [pyregence.wiring                                 :as wiring]))
 
@@ -24,10 +20,7 @@
       wiring/IWiring
       (-station-catalogue [_]
         (arch.station-catalogue.in-memory/StationCatalogue
-         [(station-listing/->station-listing (station/->station agency/environment-canada "8102848")
-                                             "MECHANIC SETTLEMENT"
-                                             -65.165
-                                             45.693611)])))
+         [{:agency :eccc :id "8102848" :name "MECHANIC SETTLEMENT" :longitude -65.165 :latitude 45.693611}])))
     (is (= {:type     "FeatureCollection"
             :features [{:type       "Feature"
                         :geometry   {:type "Point" :coordinates [-65.165 45.693611]}
@@ -43,10 +36,7 @@
       wiring/IWiring
       (-station-catalogue [_]
         (arch.station-catalogue.in-memory/StationCatalogue
-         [(station-listing/->station-listing (station/->station agency/national-weather-service "KSAC")
-                                             "Sacramento Executive Airport"
-                                             -121.49
-                                             38.51)])))
+         [{:agency :nws :id "KSAC" :name "Sacramento Executive Airport" :longitude -121.49 :latitude 38.51}])))
     (is (= {:type     "FeatureCollection"
             :features [{:type       "Feature"
                         :geometry   {:type "Point" :coordinates [-121.49 38.51]}
@@ -57,14 +47,14 @@
            (weather-stations/stations-on-the-map (arch.station-catalogue/=>StationCatalogue))))))
 
 (deftest a-canadian-station-the-page-sends-is-known-by-its-msc-id
-  (is (= (station/->station agency/environment-canada "8102848")
+  (is (= {:agency :eccc :id "8102848"}
          (weather-stations/station-sent-by-the-page {:msc_id    "8102848"
                                                      :name_en   "MECHANIC SETTLEMENT"
                                                      :longitude -65.165
                                                      :latitude  45.693611}))))
 
 (deftest a-us-station-the-page-sends-is-known-by-its-station-identifier
-  (is (= (station/->station agency/national-weather-service "KSAC")
+  (is (= {:agency :nws :id "KSAC"}
          (weather-stations/station-sent-by-the-page {:stationIdentifier "KSAC"
                                                      :name              "Sacramento Executive Airport"
                                                      :longitude         -121.49
@@ -76,15 +66,15 @@
       wiring/IWiring
       (-source-registry [_]
         (arch.source-registry.in-memory/SourceRegistry)))
-    (let [from-the-station-file (observation/->observation "2026-11-06T17:00:00.000Z"
-                                                           {:air-temperature {:value 15.1 :unit "°C"}})
-          mechanic-settlement   (station/->station agency/environment-canada "8102848")
+    (let [from-the-station-file {:observed-at "2026-11-06T17:00:00.000Z"
+                                 :readings {:air-temperature {:value 15.1 :unit "°C"}}}
+          mechanic-settlement   {:agency :eccc :id "8102848"}
           source-registry       (-> (arch.source-registry/=>SourceRegistry)
                                     (source-registry/register! source-type/swob-realtime
                                                                (reify
                                                                  source/ISource
                                                                  (retrieve! [_ _station]
-                                                                   observation/unavailable)))
+                                                                   nil)))
                                     (source-registry/register! source-type/swob-ml
                                                                (reify
                                                                  source/ISource
@@ -102,16 +92,16 @@
       wiring/IWiring
       (-source-registry [_]
         (arch.source-registry.in-memory/SourceRegistry)))
-    (let [from-the-station-file (observation/->observation "2026-11-06T16:00:00Z"
-                                                           {:air-temperature {:value 15.1 :unit "°C"}})
-          shearwater            (station/->station agency/environment-canada "8205090")
+    (let [from-the-station-file {:observed-at "2026-11-06T16:00:00Z"
+                                 :readings {:air-temperature {:value 15.1 :unit "°C"}}}
+          shearwater            {:agency :eccc :id "8205090"}
           source-registry       (-> (arch.source-registry/=>SourceRegistry)
                                     (source-registry/register! source-type/swob-realtime
                                                                (reify
                                                                  source/ISource
                                                                  (retrieve! [_ _station]
-                                                                   (observation/->observation "2026-11-03T16:00:00Z"
-                                                                                              {:air-temperature {:value 9.0 :unit "°C"}}))))
+                                                                   {:observed-at "2026-11-03T16:00:00Z"
+                                                                    :readings {:air-temperature {:value 9.0 :unit "°C"}}})))
                                     (source-registry/register! source-type/swob-ml
                                                                (reify
                                                                  source/ISource
@@ -129,9 +119,9 @@
       wiring/IWiring
       (-source-registry [_]
         (arch.source-registry.in-memory/SourceRegistry)))
-    (let [from-the-nws         (observation/->observation "2026-11-06T17:00:00.000Z"
-                                                          {:air-temperature {:value 15.1 :unit "°C"}})
-          sacramento-executive (station/->station agency/national-weather-service "KSAC")
+    (let [from-the-nws         {:observed-at "2026-11-06T17:00:00.000Z"
+                                :readings {:air-temperature {:value 15.1 :unit "°C"}}}
+          sacramento-executive {:agency :nws :id "KSAC"}
           source-registry      (-> (arch.source-registry/=>SourceRegistry)
                                    (source-registry/register! source-type/nws-latest-observation
                                                               (reify
@@ -157,10 +147,10 @@
           (reify
             source/ISource
             (retrieve! [_ _station]
-              (observation/->observation "2026-11-06T17:00:00.000Z"
-                                         {:air-temperature   {:value 15.1 :unit "°C"}
-                                          :relative-humidity {:value 100 :unit "%"}})))
-          (station/->station agency/environment-canada "8102848")))))
+              {:observed-at "2026-11-06T17:00:00.000Z"
+               :readings {:air-temperature   {:value 15.1 :unit "°C"}
+                          :relative-humidity {:value 100 :unit "%"}}}))
+          {:agency :eccc :id "8102848"}))))
 
 (deftest a-station-whose-weather-service-is-down-is-sent-to-the-page-as-unavailable
   (is (= {:observation-status "service-unavailable"}
@@ -172,8 +162,8 @@
           (reify
             source/ISource
             (retrieve! [_ _station]
-              observation/unavailable))
-          (station/->station agency/environment-canada "8102848")))))
+              nil))
+          {:agency :eccc :id "8102848"}))))
 
 (deftest an-observation-asked-for-has-not-missed-its-deadline-before-it-passes
   (is (not (weather-stations/deadline-passed? (moment/->moment 1796070600000)
