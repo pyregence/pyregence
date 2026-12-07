@@ -6,7 +6,9 @@
    is on no artifact's classpath. `acceptance-main` registers these where a
    production root registers the live sources. Every station is current in both
    until a scenario arranges otherwise."
-  (:require [clojure.java.io                     :as io]
+  (:require [clojure.data.json                   :as json]
+            [clojure.java.io                     :as io]
+            [clojure.string                      :as str]
             [pyregence.api.observation-normalizer :as observation-normalizer]
             [pyregence.api.source                :as source]
             [pyregence.api.source-registry       :as source-registry]
@@ -17,7 +19,10 @@
             [pyregence.datatypes.source-type     :as source-type]
             [pyregence.datatypes.station         :as station]
             [pyregence.datatypes.station-listing :as station-listing]
-            [pyregence.runtime.world             :as world]))
+            [pyregence.runtime.world             :as world])
+  (:import [com.sun.net.httpserver HttpExchange HttpHandler HttpServer]
+           [java.net InetSocketAddress URLDecoder]
+           [java.util.concurrent Executors]))
 
 (def station-listings
   "The stations the weather-station scenarios name, listed as ECCC and the
@@ -56,6 +61,19 @@
    `shared-arrangement` makes."
   [^clojure.lang.Atom arrangement station]
   (= :down (get @arrangement (provider-of station))))
+
+(defn- not-answering?
+  "Whether ARRANGED, what a scenario arranged for a provider, says it takes
+   each request and never answers: [:not-answering released], RELEASED a
+   promise `reset-weather-service!` delivers."
+  [arranged]
+  (and (vector? arranged) (= :not-answering (first arranged))))
+
+(defn- wait-for-release!
+  "Blocks until `reset-weather-service!` releases ARRANGED, a provider's
+   [:not-answering released]."
+  [arranged]
+  (deref (second arranged)))
 
 (defn- arranged-for
   "What a scenario arranged, in ARRANGEMENT, for STATION's realtime
@@ -100,39 +118,28 @@
    down or a scenario says it has none, the observation it stopped at if a
    scenario says it stopped updating, and otherwise one observed now. STATION
    is a station (pyregence.datatypes.station). ARRANGEMENT is the atom
-   `shared-arrangement` makes. CAPTURED is what `captured-readings` answers."
-  [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured station]
-  (let [arranged (arranged-for arrangement station)]
+   `shared-arrangement` makes. CAPTURED is what `captured-readings` answers.
+   CLOCK, a pyregence.clock/IClock, says when now is."
+  [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured clock station]
+  (let [arranged     (arranged-for arrangement station)
+        for-provider (get @arrangement (provider-of station))]
     (cond
+      (not-answering? for-provider)     (do (wait-for-release! for-provider)
+                                            observation/unavailable)
       (down? arrangement station)       observation/unavailable
       (= :no-observation arranged)      observation/unavailable
       (and (vector? arranged)
            (= :stopped-updating
               (first arranged)))        (observation-at captured station (second arranged))
-      :else                             (observation-at captured station (clock/now)))))
+      :else                             (observation-at captured station (clock/now-ms clock)))))
 
-(defn- station-file-observation
-  "What the station file reports for STATION, a station
-   (pyregence.datatypes.station): nothing while its provider is down, and
-   otherwise one observed now. ARRANGEMENT is the atom `shared-arrangement`
-   makes. CAPTURED is what `captured-readings` answers."
-  [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured station]
-  (if (down? arrangement station)
-    observation/unavailable
-    (observation-at captured station (clock/now))))
-
-;; ARRANGEMENT is what scenarios arranged, shared by both stand-ins and keyed
-;; by [provider station]: :no-observation, or [:stopped-updating at-ms]; and by
-;; provider alone: :down. CAPTURED is each agency's captured readings.
-(defrecord StandInRealtimeSource [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured]
+;; ARRANGEMENT is what scenarios arranged, shared by this stand-in and the
+;; stand-in ECCC, as `shared-arrangement` describes. CAPTURED is each agency's
+;; captured readings. CLOCK, a pyregence.clock/IClock, says when now is.
+(defrecord StandInRealtimeSource [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured clock]
   source/ISource
   (retrieve! [_ station]
-    (realtime-observation arrangement captured station)))
-
-(defrecord StandInStationFileSource [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured]
-  source/ISource
-  (retrieve! [_ station]
-    (station-file-observation arrangement captured station)))
+    (realtime-observation arrangement captured clock station)))
 
 (defn shared-arrangement
   "Called once, at startup, by `pyregence.test-support.acceptance-main`, and
@@ -140,31 +147,246 @@
    every station is current. Keyed by [provider station], such as
    [:eccc :mechanic-settlement], it holds :no-observation or
    [:stopped-updating at-ms], at-ms a long count of milliseconds since the
-   epoch; keyed by a provider alone, such as :nws, it holds :down."
+   epoch; keyed by a provider alone, such as :nws, it holds :down or
+   [:not-answering released], RELEASED a promise; keyed by
+   [:unlisted network], such as [:unlisted :bc-wildfire-service], it holds
+   true."
   []
   (atom {}))
 
 (defn realtime-source
   "Called once, at startup, by `pyregence.test-support.acceptance-main`.
    ARRANGEMENT is the atom `shared-arrangement` makes. CAPTURED is what
-   `captured-readings` answers."
-  [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured]
-  (->StandInRealtimeSource arrangement captured))
+   `captured-readings` answers. CLOCK is a pyregence.clock/IClock."
+  [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured clock]
+  (->StandInRealtimeSource arrangement captured clock))
 
-(defn station-file-source
-  "Called once, at startup, by `pyregence.test-support.acceptance-main`.
-   ARRANGEMENT is the atom `shared-arrangement` makes. CAPTURED is what
-   `captured-readings` answers."
-  [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured]
-  (->StandInStationFileSource arrangement captured))
+;;; ECCC over the wire, for the live sources
+
+(def ^:private captured-eccc
+  "What ECCC's API and Datamart answered on 2026-12-04, as they answered: the
+   swob-stations and swob-partner-stations replies by msc_id, the
+   swob-stations reply for a station that is not a core one, each station
+   file by the name it is filed under, and the partner-network listings."
+  {:core-station    {"8102848" "pyregence/test_support/captured/swob_stations_8102848.json"
+                     "8205090" "pyregence/test_support/captured/swob_stations_8205090.json"}
+   :partner-station {"BC_WMB_1029" "pyregence/test_support/captured/swob_partner_stations_BC_WMB_1029.json"}
+   :no-station      "pyregence/test_support/captured/swob_stations_BC_WMB_1029.json"
+   :core-file       {"CAMS-AUTO" "pyregence/test_support/captured/swob_ml_CAMS-AUTO.xml"
+                     "CYAW-MAN"  "pyregence/test_support/captured/swob_ml_CYAW-MAN.xml"}
+   :partner-file    {"bc-wmb-1029-AUTO" "pyregence/test_support/captured/swob_ml_bc-wmb-1029.xml"}
+   :partners        "pyregence/test_support/captured/datamart_partners_listing.html"
+   :network         {"bc-forestry" "pyregence/test_support/captured/datamart_bc-forestry_listing.html"}})
+
+;; The observation time each capture names, as it names it, swapped for the
+;; time the stand-in serves it at.
+(def ^:private captured-realtime-at "2026-11-30T21:00:00.000Z")
+(def ^:private captured-station-file-at "2026-12-04T21:00:00.000Z")
+
+;; ... and a partner network by the word its scenarios use.
+(def ^:private scenario-networks
+  {"bc-forestry" :bc-wildfire-service})
+
+(defn- observed-at
+  "TEXT, a capture that names its observation time as WAS, naming AT, a
+   moment (pyregence.datatypes.moment), instead."
+  [^String text ^String was at]
+  (str/replace text was (moment/iso-8601 at)))
+
+(defn- hour-of
+  "The hour a partner file's name starts with, as the Datamart writes it in
+   UTC, e.g. \"2026-12-04-2100\" for 2026-12-04T21:00Z, as a moment
+   (pyregence.datatypes.moment)."
+  [^String stamp]
+  (let [[_ date hours minutes] (re-matches #"(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})" stamp)]
+    (moment/from-iso-8601 (str date "T" hours ":" minutes ":00Z"))))
+
+(defn- served [^String body] {:status 200 :body body})
+(def ^:private not-served {:status 404})
+(def ^:private failing {:status 503})
+
+(defn- captured-or-not-served
+  "What CAPTURED-PATH, a capture's resource path or nil, holds, or not served
+   when there is none."
+  [captured-path]
+  (if captured-path
+    (served (slurp (io/resource captured-path)))
+    not-served))
+
+(defn- realtime-reply
+  "What swob-realtime answers for MSC-ID: no feature when a scenario says the
+   station has no realtime observation, the observation it stopped at when it
+   stopped updating, and otherwise one observed now, as CLOCK, a
+   pyregence.clock/IClock, reckons it."
+  [^clojure.lang.Atom arrangement clock ^String msc-id]
+  (let [station  (station/->station agency/environment-canada msc-id)
+        arranged (arranged-for arrangement station)
+        captured (slurp (io/resource (get captured-replies agency/environment-canada)))]
+    (cond
+      (= :no-observation arranged)        (served (json/write-str {"type" "FeatureCollection" "features" []}))
+      (and (vector? arranged)
+           (= :stopped-updating
+              (first arranged)))          (served (observed-at captured captured-realtime-at (moment/->moment (second arranged))))
+      :else                               (served (observed-at captured captured-realtime-at (moment/->moment (clock/now-ms clock)))))))
+
+(defn- network-listing-reply
+  "The Datamart's listing of the stations NETWORK filed today, or failing
+   when a scenario says it cannot be listed."
+  [^clojure.lang.Atom arrangement ^String network]
+  (if (get @arrangement [:unlisted (scenario-networks network)])
+    failing
+    (captured-or-not-served (get-in captured-eccc [:network network]))))
+
+(defn- station-file-reply
+  "The station file CAPTURED-PATH holds, observed at AT, a moment
+   (pyregence.datatypes.moment)."
+  [captured-path at]
+  (if captured-path
+    (served (observed-at (slurp (io/resource captured-path)) captured-station-file-at at))
+    not-served))
+
+(def ^:private realtime-items
+  "ECCC's swob-realtime collection, as the swob-realtime source asks it for
+   one station's latest observation: /collections/swob-realtime/items, the
+   station named by the msc_id-value query parameter."
+  #"/collections/swob-realtime/items")
+
+(def ^:private core-station-items
+  "ECCC's swob-stations collection, as the SWOB-ML source asks it whether a
+   station is a core one: /collections/swob-stations/items, the station named
+   by the msc_id query parameter."
+  #"/collections/swob-stations/items")
+
+(def ^:private partner-station-items
+  "ECCC's swob-partner-stations collection, as the SWOB-ML source asks it
+   about a partner station: /collections/swob-partner-stations/items, the
+   station named by the msc_id query parameter."
+  #"/collections/swob-partner-stations/items")
+
+(def ^:private core-station-file
+  "A core station's latest SWOB-ML file, e.g.
+   /today/observations/swob-ml/latest/CAMS-AUTO-swob.xml. Captures the
+   station's file stem, CAMS-AUTO: its IATA id and AUTO or MAN."
+  #"/today/observations/swob-ml/latest/(.+)-swob\.xml")
+
+(def ^:private partners-listing
+  "The Datamart's listing of the day's partner networks, e.g.
+   /20261204/WXO-DD/observations/swob-ml/partners/."
+  #"/\d{8}/WXO-DD/observations/swob-ml/partners/")
+
+(def ^:private network-listing
+  "One partner network's listing of the stations it filed that day, e.g.
+   /20261204/WXO-DD/observations/swob-ml/partners/bc-forestry/20261204/.
+   Captures the network, bc-forestry."
+  #"/\d{8}/WXO-DD/observations/swob-ml/partners/([^/]+)/\d{8}/")
+
+(def ^:private partner-station-file
+  "A partner station's SWOB-ML file for one hour, e.g.
+   /20261204/WXO-DD/observations/swob-ml/partners/bc-forestry/20261204/1029/2026-12-04-2100-bc-wmb-1029-AUTO-swob.xml.
+   Captures the hour, 2026-12-04-2100, and the station's file stem,
+   bc-wmb-1029-AUTO."
+  #"/\d{8}/WXO-DD/observations/swob-ml/partners/[^/]+/\d{8}/[^/]+/(\d{4}-\d{2}-\d{2}-\d{4})-(.+)-swob\.xml")
+
+(defn- route
+  "What ECCC's API or Datamart answers for PATH with QUERY, a map of query
+   parameter names to values, as arranged in ARRANGEMENT and as CLOCK, a
+   pyregence.clock/IClock, reckons the time. Each pattern must match the
+   whole of PATH; a path none matches is not served, which the sources take
+   as the weather service being unavailable."
+  [^clojure.lang.Atom arrangement clock ^String path ^clojure.lang.IPersistentMap query]
+  (condp re-matches path
+    realtime-items
+    :>> (fn [_] (realtime-reply arrangement clock (get query "msc_id-value")))
+
+    core-station-items
+    :>> (fn [_] (captured-or-not-served (get-in captured-eccc [:core-station (get query "msc_id")]
+                                                (:no-station captured-eccc))))
+
+    partner-station-items
+    :>> (fn [_] (captured-or-not-served (get-in captured-eccc [:partner-station (get query "msc_id")]
+                                                (:no-station captured-eccc))))
+
+    core-station-file
+    :>> (fn [[_ stem]] (station-file-reply (get-in captured-eccc [:core-file stem])
+                                           (-> (clock/now-ms clock) moment/->moment moment/start-of-hour)))
+
+    partners-listing
+    :>> (fn [_] (captured-or-not-served (:partners captured-eccc)))
+
+    network-listing
+    :>> (fn [[_ network]] (network-listing-reply arrangement network))
+
+    partner-station-file
+    :>> (fn [[_ stamp stem]] (station-file-reply (get-in captured-eccc [:partner-file stem])
+                                                 (hour-of stamp)))
+
+    not-served))
+
+(defn- eccc-reply
+  "What ECCC answers for PATH with QUERY: failing while a scenario has taken it
+   down, nothing until released while it stops answering, and otherwise as
+   `route` says."
+  [^clojure.lang.Atom arrangement clock ^String path ^clojure.lang.IPersistentMap query]
+  (let [for-eccc (get @arrangement :eccc)]
+    (cond
+      (= :down for-eccc)         failing
+      (not-answering? for-eccc)  (do (wait-for-release! for-eccc)
+                                     failing)
+      :else                      (route arrangement clock path query))))
+
+(defn- query-of
+  "EXCHANGE's query parameters, a map of names to values."
+  [^HttpExchange exchange]
+  (->> (str/split (or (.getRawQuery (.getRequestURI exchange)) "") #"&")
+       (keep (fn [pair]
+               (let [[k v] (str/split pair #"=" 2)]
+                 (when v
+                   [(URLDecoder/decode ^String k "UTF-8") (URLDecoder/decode ^String v "UTF-8")]))))
+       (into {})))
+
+(defn- answer!
+  "Sends REPLY, a map of :status and, when served, :body, down EXCHANGE."
+  [^HttpExchange exchange {:keys [status ^String body]}]
+  (if body
+    (let [body-bytes (.getBytes body "UTF-8")]
+      (.sendResponseHeaders exchange (int status) (alength body-bytes))
+      (with-open [out (.getResponseBody exchange)]
+        (.write out body-bytes)))
+    (do (.sendResponseHeaders exchange (int status) -1)
+        (.close exchange))))
+
+(defn serve-eccc!
+  "Called once, at startup, by `pyregence.test-support.acceptance-main`:
+   serves ECCC's API and Datamart from what they answered on 2026-12-04, as
+   ARRANGEMENT says and CLOCK, a pyregence.clock/IClock, reckons the time, on
+   a local port, and answers with the base URI both are
+   reached at, e.g. \"http://127.0.0.1:41234\". Each request is answered on a
+   thread of its own, so one that is never answered holds up no other."
+  [^clojure.lang.Atom arrangement clock]
+  (let [server (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
+                 (.createContext "/" (reify
+                                       HttpHandler
+                                       (handle [_ exchange]
+                                         (answer! exchange
+                                                  (try
+                                                    (eccc-reply arrangement
+                                                                clock
+                                                                (.getPath (.getRequestURI exchange))
+                                                                (query-of exchange))
+                                                    (catch Exception _
+                                                      {:status 500}))))))
+                 (.setExecutor (Executors/newCachedThreadPool))
+                 (.start))]
+    (str "http://127.0.0.1:" (.getPort (.getAddress server)))))
 
 (defn- installed
-  "The realtime stand-in the running system's registry holds -- nil rather than
+  "The realtime stand-in the running system's registry holds for the National
+   Weather Service, ECCC's being served by the stand-in ECCC -- nil rather than
    a throw when no root set a world, or the source is a live one. `installed?`
    is asked precisely in order to find out."
   []
   (try
-    (let [source (source-registry/get-source (world/source-registry) source-type/swob-realtime)]
+    (let [source (source-registry/get-source (world/source-registry) source-type/nws-latest-observation)]
       (when (instance? StandInRealtimeSource source) source))
     (catch clojure.lang.ExceptionInfo _ nil)))
 
@@ -209,8 +431,29 @@
   (arrange! assoc provider :down)
   nil)
 
+(defn stops-answering!
+  "Every service PROVIDER publishes through takes each request and never
+   answers it, for every station, until `reset-weather-service!`. PROVIDER is
+   the keyword the scenarios name it by: :eccc for ECCC, :nws for the National
+   Weather Service."
+  [^clojure.lang.Keyword provider]
+  (arrange! assoc provider [:not-answering (promise)])
+  nil)
+
+(defn cannot-list-the-stations-of!
+  "The Datamart's listing of the stations NETWORK filed today fails. NETWORK
+   is the keyword the scenarios name it by: :bc-wildfire-service (the
+   Datamart's \"bc-forestry\")."
+  [^clojure.lang.Keyword network]
+  (arrange! assoc [:unlisted network] true)
+  nil)
+
 (defn reset-weather-service!
-  "Every station current again."
+  "Every station current again, and every request a stopped service is
+   holding answered."
   []
+  (doseq [arranged (vals (arrange! identity))]
+    (when (not-answering? arranged)
+      (deliver (second arranged) true)))
   (arrange! empty)
   nil)

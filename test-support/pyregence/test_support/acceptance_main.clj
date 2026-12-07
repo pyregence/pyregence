@@ -14,8 +14,10 @@
   (:gen-class)
   (:require [pyregence.api.source-registry        :as source-registry]
             [pyregence.archetypes.observation-normalizer :refer [=>ObservationNormalizer]]
-            [pyregence.archetypes.partner-networks.in-memory :as arch.partner-networks.in-memory]
+            [pyregence.archetypes.partner-networks.datamart :as arch.partner-networks.datamart]
             [pyregence.archetypes.source-registry :refer [=>SourceRegistry]]
+            [pyregence.archetypes.source.swob-ml  :as arch.source.swob-ml]
+            [pyregence.archetypes.source.swob-realtime :as arch.source.swob-realtime]
             [pyregence.archetypes.station-catalogue.in-memory :as arch.station-catalogue.in-memory]
             [pyregence.archetypes.unit-normalizer :refer [=>UnitNormalizer]]
             [pyregence.cli                        :as cli]
@@ -26,22 +28,38 @@
             [pyregence.test-support.stand-in-weather-services :as stand-in]
             [pyregence.wiring                     :as wiring]))
 
+(def ^:private request-timeout-ms
+  "As `pyregence.cli` publishes it for a config.edn that names none."
+  10000)
+
 (defn -main
   "Build the advanceable clock and the stand-in weather services, install them,
-   and hand the rest to the dispatch."
+   and hand the rest to the dispatch. ECCC's sources and partner networks are
+   the live ones, composed as `pyregence.cli/weather-station-world` composes
+   them, reaching the stand-in ECCC; the National Weather Service's source and
+   the station catalogue stay stand-ins."
   [& args]
-  (clock/install! (advanceable/advanceable-clock))
-  (let [arrangement (stand-in/shared-arrangement)]
+  (let [its-clock   (advanceable/advanceable-clock)
+        arrangement (stand-in/shared-arrangement)
+        eccc-uri    (stand-in/serve-eccc! arrangement its-clock)]
+    (clock/install! its-clock)
     (wiring/with-wiring (wiring/->ServerWiring)
-      (let [captured (stand-in/captured-readings (=>ObservationNormalizer (=>UnitNormalizer)))]
+      (let [observation-normalizer (=>ObservationNormalizer (=>UnitNormalizer))
+            captured               (stand-in/captured-readings observation-normalizer)
+            partner-networks       (arch.partner-networks.datamart/PartnerNetworks eccc-uri request-timeout-ms its-clock)]
         (world/set-world!
          (world/->World (-> (=>SourceRegistry)
                             (source-registry/register! source-type/swob-realtime
-                                                       (stand-in/realtime-source arrangement captured))
+                                                       (arch.source.swob-realtime/Source eccc-uri request-timeout-ms observation-normalizer))
                             (source-registry/register! source-type/swob-ml
-                                                       (stand-in/station-file-source arrangement captured))
+                                                       (arch.source.swob-ml/Source eccc-uri
+                                                                                   eccc-uri
+                                                                                   request-timeout-ms
+                                                                                   observation-normalizer
+                                                                                   partner-networks
+                                                                                   its-clock))
                             (source-registry/register! source-type/nws-latest-observation
-                                                       (stand-in/realtime-source arrangement captured)))
+                                                       (stand-in/realtime-source arrangement captured its-clock)))
                         (arch.station-catalogue.in-memory/StationCatalogue stand-in/station-listings)
-                        (arch.partner-networks.in-memory/PartnerNetworks {}))))))
+                        partner-networks)))))
   (cli/run args))
