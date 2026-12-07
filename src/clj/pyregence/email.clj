@@ -179,7 +179,9 @@
 
 (defn send-email!
   "Send an email of the specified type to the user.
-   Automatically selects HTML or text format based on user preferences."
+   Automatically selects HTML or text format based on user preferences.
+
+   A 2FA code is not one of the types: `authentication/send-2fa-code` mails it to the session's own user."
   [_ email email-type & [match-drop-args]]
   (condp = email-type
     :reset      (send-verification-email! email
@@ -190,8 +192,7 @@
                                           "Welcome to PyreCast!"
                                           messages/welcome-email
                                           :support)
-    :2fa        (send-2fa-code email) ; For testing without email: (mock-send-2fa-code email)
     :match-drop (send-match-drop-email! email match-drop-args)
     :invite     (send-invite-email! email match-drop-args)
-    (data-response "Invalid email type. Options are `:reset`, `:new-user`, `:2fa`, `:match-drop`, or `:invite`."
+    (data-response "Invalid email type. Options are `:reset`, `:new-user`, `:match-drop`, or `:invite`."
                    {:status 400})))
