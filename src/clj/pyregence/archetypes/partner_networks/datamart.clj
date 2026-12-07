@@ -87,16 +87,28 @@
        distinct))
 
 (defn- station-directories!
-  "The station directories NETWORK filed on DAY, none when its listing cannot
-   be read. URI is the Datamart's base URI with no trailing slash, e.g.
-   \"https://dd.weather.gc.ca\"; DAY is the UTC date as yyyyMMdd, e.g.
-   \"20261130\"; NETWORK is a Datamart partner-network directory name, e.g.
-   \"bc-forestry\"."
+  "The station directories NETWORK filed on DAY, or no listing when its
+   listing cannot be read. URI is the Datamart's base URI with no trailing
+   slash, e.g. \"https://dd.weather.gc.ca\"; DAY is the UTC date as yyyyMMdd,
+   e.g. \"20261130\"; NETWORK is a Datamart partner-network directory name,
+   e.g. \"bc-forestry\"."
   [^String uri ^long timeout-ms ^String day ^String network]
   (let [listing (listing-at! timeout-ms (network-url uri day network))]
     (if (= no-listing listing)
-      []
+      no-listing
       (directories-in listing))))
+
+(defn- held-directories
+  "The station directories HELD files under NETWORK. HELD is what a refresh
+   last learned, a map from each station directory to the set of
+   partner-network directory names that hold it, e.g.
+   {\"1029\" #{\"bc-forestry\"}}; NETWORK is a Datamart partner-network
+   directory name, e.g. \"bc-forestry\"."
+  [^clojure.lang.IPersistentMap held ^String network]
+  (keep (fn [[station-directory networks]]
+          (when (contains? networks network)
+            station-directory))
+        held))
 
 (defn- networks-by-station-directory
   "For each of NETWORKS, a sequence of network names, its station directories
@@ -104,12 +116,17 @@
    {\"1029\" #{\"bc-forestry\"}}. URI is the Datamart's base URI with no
    trailing slash, e.g. \"https://dd.weather.gc.ca\"; DAY is the UTC date as
    yyyyMMdd, e.g. \"20261130\"; each network is a Datamart partner-network
-   directory name, e.g. (\"ab-firewx\" \"bc-forestry\")."
-  [^String uri ^long timeout-ms ^String day ^clojure.lang.Sequential networks]
+   directory name, e.g. (\"ab-firewx\" \"bc-forestry\"). A network whose
+   listing cannot be read keeps the station directories HELD for it, HELD
+   being what the last refresh learned, as `held-directories` reads it."
+  [^String uri timeout-ms ^String day ^clojure.lang.IPersistentMap held ^clojure.lang.Sequential networks]
   (->> networks
        (mapcat (fn [network]
-                 (map (fn [station-directory] [station-directory network])
-                      (station-directories! uri timeout-ms day network))))
+                 (let [listed (station-directories! uri timeout-ms day network)]
+                   (map (fn [station-directory] [station-directory network])
+                        (if (= no-listing listed)
+                          (held-directories held network)
+                          listed)))))
        (reduce (fn [learned [station-directory network]]
                  (update learned station-directory (fnil conj #{}) network))
                {})))
@@ -124,7 +141,7 @@
           listing (listing-at! timeout-ms (partners-url uri day))]
       (when-not (= no-listing listing)
         (->> (directories-in listing)
-             (networks-by-station-directory uri timeout-ms day)
+             (networks-by-station-directory uri timeout-ms day @learned)
              (reset! learned))))
     nil))
 
