@@ -45,9 +45,8 @@
 
 (defn- arranged-for
   "What a scenario arranged, in ARRANGEMENT, for STATION's realtime
-   observation, if anything. STATION is a station
-   (pyregence.datatypes.station). ARRANGEMENT is the atom `shared-arrangement`
-   makes."
+   observation, if anything. STATION is {:agency :eccc :id \"8102848\"}.
+   ARRANGEMENT is the atom `shared-arrangement` makes."
   [^clojure.lang.Atom arrangement station]
   (get @arrangement [(:agency station) (scenario-stations (:id station))]))
 
