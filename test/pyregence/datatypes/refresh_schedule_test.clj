@@ -16,3 +16,26 @@
   (is (-> (refresh-schedule/->refresh-schedule (* 24 60 60 1000))
           (refresh-schedule/refreshed (moment/from-iso-8601 "2026-12-08T12:00:00Z"))
           (refresh-schedule/due? (moment/from-iso-8601 "2026-12-09T12:00:01Z")))))
+
+(deftest a-schedule-whose-clock-is-set-back-before-its-last-refresh-counts-the-period-from-there
+  (is (-> (refresh-schedule/->refresh-schedule (* 24 60 60 1000))
+          (refresh-schedule/refreshed (moment/from-iso-8601 "2026-12-09T12:00:00Z"))
+          (refresh-schedule/set-back-to (moment/from-iso-8601 "2026-12-08T12:00:00Z"))
+          (refresh-schedule/due? (moment/from-iso-8601 "2026-12-09T12:00:01Z")))))
+
+(deftest a-schedule-whose-clock-is-set-back-is-not-due-within-a-period-of-there
+  (is (not (-> (refresh-schedule/->refresh-schedule (* 24 60 60 1000))
+               (refresh-schedule/refreshed (moment/from-iso-8601 "2026-12-09T12:00:00Z"))
+               (refresh-schedule/set-back-to (moment/from-iso-8601 "2026-12-08T12:00:00Z"))
+               (refresh-schedule/due? (moment/from-iso-8601 "2026-12-09T11:00:00Z"))))))
+
+(deftest a-schedule-whose-clock-is-not-set-back-past-its-last-refresh-keeps-counting-from-it
+  (is (-> (refresh-schedule/->refresh-schedule (* 24 60 60 1000))
+          (refresh-schedule/refreshed (moment/from-iso-8601 "2026-12-08T12:00:00Z"))
+          (refresh-schedule/set-back-to (moment/from-iso-8601 "2026-12-08T13:00:00Z"))
+          (refresh-schedule/due? (moment/from-iso-8601 "2026-12-09T12:00:01Z")))))
+
+(deftest a-schedule-set-back-before-any-refresh-is-still-due
+  (is (-> (refresh-schedule/->refresh-schedule (* 24 60 60 1000))
+          (refresh-schedule/set-back-to (moment/from-iso-8601 "2026-12-08T12:00:00Z"))
+          (refresh-schedule/due? (moment/from-iso-8601 "2026-12-08T12:00:00Z")))))
