@@ -1,9 +1,7 @@
 (ns pyregence.runtime.weather-stations-test
   (:require [clojure.test                                     :refer [deftest is]]
-            [pyregence.api.partner-networks                   :as partner-networks]
             [pyregence.api.source                             :as source]
             [pyregence.api.source-registry                    :as source-registry]
-            [pyregence.api.station-catalogue                  :as station-catalogue]
             [pyregence.archetypes.source-registry             :as arch.source-registry]
             [pyregence.archetypes.source-registry.in-memory   :as arch.source-registry.in-memory]
             [pyregence.archetypes.station-catalogue           :as arch.station-catalogue]
@@ -186,16 +184,3 @@
   (is (weather-stations/deadline-passed? (moment/->moment 1796070600000)
                                          (moment/->moment (+ 1796070600000 16000))
                                          15000)))
-
-(deftest refreshing-the-weather-stations-reads-the-catalogue-and-the-partner-networks-again
-  (let [refreshed (atom #{})]
-    (weather-stations/refresh-weather-stations!
-     (reify
-       station-catalogue/IStationCatalogue
-       (refresh-stations! [_]
-         (swap! refreshed conj :station-catalogue)))
-     (reify
-       partner-networks/IPartnerNetworks
-       (refresh-networks! [_]
-         (swap! refreshed conj :partner-networks))))
-    (is (= #{:station-catalogue :partner-networks} @refreshed))))

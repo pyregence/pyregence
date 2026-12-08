@@ -1,7 +1,6 @@
 (ns pyregence.runtime.weather-stations
   "What triangulum calls when the page asks for the stations to put on its map."
-  (:require [pyregence.api.partner-networks      :as partner-networks]
-            [pyregence.api.source                :as source]
+  (:require [pyregence.api.source                :as source]
             [pyregence.api.source-group          :as source-group]
             [pyregence.api.source-registry       :as source-registry]
             [pyregence.api.station-catalogue     :as station-catalogue]
@@ -235,11 +234,3 @@
     (latest-observation-for-the-page clock
                                      (station-sources (world/source-registry) station (now-on clock))
                                      station)))
-
-(defn refresh-weather-stations!
-  "Read again every station the agencies list, into STATION-CATALOGUE, an
-   IStationCatalogue, and which networks file which partner stations, into
-   PARTNER-NETWORKS, an IPartnerNetworks."
-  [station-catalogue partner-networks]
-  (station-catalogue/refresh-stations! station-catalogue)
-  (partner-networks/refresh-networks! partner-networks))

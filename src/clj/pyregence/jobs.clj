@@ -2,12 +2,11 @@
   (:import java.io.File)
   (:require [clojure.java.io            :as io]
             [clojure.string             :as str]
+            [pyregence.api.job          :as job]
             [pyregence.capabilities     :refer [set-all-capabilities!]]
             [pyregence.sentry           :as sentry]
             [pyregence.throttle         :refer [sweep!]]
-            [pyregence.runtime.weather-stations :as weather-stations]
             [pyregence.runtime.world    :as world]
-            [triangulum.config          :refer [get-config]]
             [triangulum.logging         :refer [log-str]]))
 
 ;; Set Capabilities
@@ -56,30 +55,18 @@
 
 ;; Weather Stations
 
-(defn- refresh-period-ms
-  "How long to wait between refreshes of the weather stations, in milliseconds."
-  ^long []
-  (->> (get-config :pyregence.weather-stations/get-observation-stations-every-n-minutes)
-       (* 1000 60)
-       (long)))
-
 (defn start-get-weather-stations!
-  "Refresh the world's station catalogue and partner networks now, and again
-   every refresh period. A refresh that throws is reported to Sentry and
-   logged, and does not stop the next one."
+  "Start the job the composition root built to keep the world's station
+   catalogue and partner networks current, and answer with it, for
+   `stop-get-weather-stations!`."
   []
-  (future
-    (while true
-      (try
-        (weather-stations/refresh-weather-stations! (world/station-catalogue) (world/partner-networks))
-        (log-str "Weather stations refreshed")
-        (catch Exception ex
-          (sentry/report-exception! ex)
-          (log-str "Weather stations not refreshed: " (ex-message ex))))
-      (Thread/sleep (refresh-period-ms)))))
+  (doto (world/weather-station-refresh)
+    (job/run!)))
 
-(defn stop-get-weather-stations! [fut]
-  (future-cancel fut))
+(defn stop-get-weather-stations!
+  "Stop JOB, as `start-get-weather-stations!` answered with it."
+  [job]
+  (job/stop! job))
 
 ;; Throttle Sweep
 
