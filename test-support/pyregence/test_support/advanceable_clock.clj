@@ -49,15 +49,15 @@
 
 (defn when-advanced!
   "Call F, a function of no arguments, each time CLOCK, an advanceable clock,
-   is pushed forward, inside the push; KEY names the call for
+   is pushed forward, inside the push; WATCH-KEY names the call for
    `stop-watching!`."
-  [clock key f]
-  (add-watch (:offset clock) key (fn [_ _ _ _] (f))))
+  [clock watch-key f]
+  (add-watch (:offset clock) watch-key (fn [_ _ _ _] (f))))
 
 (defn stop-watching!
-  "No longer call what `when-advanced!` registered under KEY on CLOCK."
-  [clock key]
-  (remove-watch (:offset clock) key))
+  "No longer call what `when-advanced!` registered under WATCH-KEY on CLOCK."
+  [clock watch-key]
+  (remove-watch (:offset clock) watch-key))
 
 (defn reset-clock!
   "Return this process to real time."

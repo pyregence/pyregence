@@ -33,7 +33,8 @@
                   {"msc_id" "8205090" "name" "Shearwater" :at [-63.50 44.64]}]
    :eccc-partner [{"msc_id" "BC_WMB_1029" "name_en" "FIVE MILE" :at [-122.68889 50.91089]}]
    :nws          [{"stationIdentifier" "KSAC" "name" "Sacramento Executive Airport" "provider" "ASOS" :at [-121.49 38.51]}]
-   :later        {:sacramento-mather [:nws {"stationIdentifier" "KMHR"
+   :later        {:sable-island      [:eccc-core {"msc_id" "8204700" "name" "SABLE ISLAND" :at [-59.96 43.93]}]
+                  :sacramento-mather [:nws {"stationIdentifier" "KMHR"
                                             "name"              "Sacramento Mather Airport"
                                             "provider"          "ASOS"
                                             :at                 [-121.2978 38.5545]}]}})
@@ -49,7 +50,8 @@
    "BC_WMB_1029" :five-mile
    "8205090"     :shearwater
    "KSAC"        :sacramento-executive
-   "KMHR"        :sacramento-mather})
+   "KMHR"        :sacramento-mather
+   "8204700"     :sable-island})
 
 (defn- provider-of
   "The word scenarios use for the provider running STATION, a station
@@ -152,7 +154,8 @@
    epoch; keyed by a provider alone, such as :nws, it holds :down or
    [:not-answering released], RELEASED a promise; keyed by
    [:unlisted network], such as [:unlisted :bc-wildfire-service], or
-   [:listed station], such as [:listed :sacramento-mather], it holds true."
+   [:listed station], such as [:listed :sacramento-mather], or
+   [:garbled provider], such as [:garbled :nws], it holds true."
   []
   (atom {}))
 
@@ -248,13 +251,13 @@
     not-served))
 
 (defn- listed
-  "The stations of LIST, a key of `listed-stations` such as :nws, that its
-   agency lists as ARRANGEMENT stands: those it always lists, and any a
-   scenario said it starts listing."
-  [^clojure.lang.Atom arrangement list]
-  (into (get listed-stations list)
+  "The stations of STATION-LIST, a key of `listed-stations` such as :nws,
+   that its agency lists as ARRANGEMENT stands: those it always lists, and
+   any a scenario said it starts listing."
+  [^clojure.lang.Atom arrangement station-list]
+  (into (get listed-stations station-list)
         (keep (fn [[word [later-list properties]]]
-                (when (and (= list later-list) (get @arrangement [:listed word]))
+                (when (and (= station-list later-list) (get @arrangement [:listed word]))
                   properties)))
         (:later listed-stations)))
 
@@ -266,23 +269,40 @@
    "geometry"   {"type" "Point" "coordinates" at}
    "properties" (dissoc station :at)})
 
+(def ^:private garbled
+  "What an agency answers in place of a station list when a scenario says it
+   garbles it: a page that is served, and is not a station list, as a proxy's
+   error page is."
+  (served "<html><body><h1>Service temporarily unavailable</h1></body></html>"))
+
+(defn- garbles-its-station-list?
+  "Whether a scenario said PROVIDER, :eccc or :nws, garbles its station list,
+   as ARRANGEMENT says."
+  [^clojure.lang.Atom arrangement ^clojure.lang.Keyword provider]
+  (get @arrangement [:garbled provider]))
+
 (defn- eccc-station-list-reply
-  "ECCC's list of the stations of LIST, :eccc-core or :eccc-partner, on one
-   page, as its OGC API sends a collection with no next link."
-  [^clojure.lang.Atom arrangement list]
-  (served (json/write-str {"type"     "FeatureCollection"
-                           "features" (map as-feature (listed arrangement list))
-                           "links"    []})))
+  "ECCC's list of the stations of STATION-LIST, :eccc-core or :eccc-partner,
+   on one page, as its OGC API sends a collection with no next link, or
+   garbled when a scenario says so."
+  [^clojure.lang.Atom arrangement station-list]
+  (if (garbles-its-station-list? arrangement :eccc)
+    garbled
+    (served (json/write-str {"type"     "FeatureCollection"
+                             "features" (map as-feature (listed arrangement station-list))
+                             "links"    []}))))
 
 (defn- nws-station-list-reply
   "A page of the National Weather Service's station list, at BASE-URI: every
    station on the first, and none on the one after, as the NWS ends its list
    with an empty page that still names a next one. PAST-THE-END is whether
-   this is that empty page."
+   this is that empty page. Garbled when a scenario says so."
   [^clojure.lang.Atom arrangement ^String base-uri past-the-end]
-  (served (json/write-str {"type"       "FeatureCollection"
-                           "features"   (if past-the-end [] (map as-feature (listed arrangement :nws)))
-                           "pagination" {"next" (str base-uri "/stations?cursor=past-the-end")}})))
+  (if (garbles-its-station-list? arrangement :nws)
+    garbled
+    (served (json/write-str {"type"       "FeatureCollection"
+                             "features"   (if past-the-end [] (map as-feature (listed arrangement :nws)))
+                             "pagination" {"next" (str base-uri "/stations?cursor=past-the-end")}}))))
 
 (def ^:private realtime-items
   "ECCC's swob-realtime collection, as the swob-realtime source asks it for
@@ -511,10 +531,18 @@
   (arrange! assoc [:unlisted network] true)
   nil)
 
+(defn garbles-its-station-list!
+  "PROVIDER answers each request for its station list with a page that is not
+   one. PROVIDER is the keyword the scenarios name it by: :eccc for ECCC, :nws
+   for the National Weather Service."
+  [^clojure.lang.Keyword provider]
+  (arrange! assoc [:garbled provider] true)
+  nil)
+
 (defn starts-listing!
   "STATION's agency lists it from now on. STATION is the keyword the scenarios
-   name it by: :sacramento-mather (the NWS's \"KMHR\"), listed by no agency
-   until then."
+   name it by: :sacramento-mather (the NWS's \"KMHR\") or :sable-island
+   (ECCC's \"8204700\"), listed by no agency until then."
   [^clojure.lang.Keyword station]
   (arrange! assoc [:listed station] true)
   nil)
