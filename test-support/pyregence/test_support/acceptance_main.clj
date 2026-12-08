@@ -46,6 +46,11 @@
        (* 1000 60)
        (long)))
 
+(def ^:private refresh-retry-ms
+  "How long to wait after a refresh that could not read everything before
+   trying again, as `pyregence.cli` waits."
+  (* 60 60 1000))
+
 (defn- station-lists
   "Every agency's station list (pyregence.datatypes.station-list), asked for
    as `pyregence.cli` asks for it, from the stand-in at URI, e.g.
@@ -98,5 +103,6 @@
                         (weather-station-refresh-on-the-clock/WeatherStationRefresh station-catalogue
                                                                                     partner-networks
                                                                                     its-clock
-                                                                                    (refresh-period-ms)))))))
+                                                                                    (refresh-period-ms)
+                                                                                    refresh-retry-ms))))))
   (cli/run args))

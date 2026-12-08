@@ -47,8 +47,8 @@
 (defn WeatherStationRefresh
   "Called once, at startup, by `pyregence.test-support.acceptance-main`.
    STATION-CATALOGUE is an IStationCatalogue, PARTNER-NETWORKS an
-   IPartnerNetworks, CLOCK the advanceable clock, and PERIOD-MS a long count
-   of milliseconds."
-  [station-catalogue partner-networks clock ^long period-ms]
+   IPartnerNetworks, CLOCK the advanceable clock, and PERIOD-MS and
+   RETRY-MS long counts of milliseconds, as a refresh schedule takes them."
+  [station-catalogue partner-networks clock period-ms retry-ms]
   (->OnTheClockWeatherStationRefresh station-catalogue partner-networks clock
-                                     (atom (refresh-schedule/->refresh-schedule period-ms))))
+                                     (atom (refresh-schedule/->refresh-schedule period-ms retry-ms))))
