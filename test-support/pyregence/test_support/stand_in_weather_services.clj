@@ -155,7 +155,8 @@
    [:not-answering released], RELEASED a promise; keyed by
    [:unlisted network], such as [:unlisted :bc-wildfire-service], or
    [:listed station], such as [:listed :sacramento-mather], or
-   [:garbled provider], such as [:garbled :nws], it holds true."
+   [:garbled provider] or [:no-stations provider], such as [:garbled :nws],
+   it holds true."
   []
   (atom {}))
 
@@ -281,27 +282,37 @@
   [^clojure.lang.Atom arrangement ^clojure.lang.Keyword provider]
   (get @arrangement [:garbled provider]))
 
+(defn- lists-no-stations?
+  "Whether a scenario said PROVIDER, :eccc or :nws, answers its station list
+   with no stations at all, as ARRANGEMENT says."
+  [^clojure.lang.Atom arrangement ^clojure.lang.Keyword provider]
+  (get @arrangement [:no-stations provider]))
+
 (defn- eccc-station-list-reply
   "ECCC's list of the stations of STATION-LIST, :eccc-core or :eccc-partner,
    on one page, as its OGC API sends a collection with no next link, or
-   garbled when a scenario says so."
+   garbled, or listing none, when a scenario says so."
   [^clojure.lang.Atom arrangement station-list]
-  (if (garbles-its-station-list? arrangement :eccc)
-    garbled
-    (served (json/write-str {"type"     "FeatureCollection"
-                             "features" (map as-feature (listed arrangement station-list))
-                             "links"    []}))))
+  (cond
+    (garbles-its-station-list? arrangement :eccc) garbled
+    (lists-no-stations? arrangement :eccc)        (served (json/write-str {"type" "FeatureCollection" "features" [] "links" []}))
+    :else                                         (served (json/write-str {"type"     "FeatureCollection"
+                                                                           "features" (map as-feature (listed arrangement station-list))
+                                                                           "links"    []}))))
 
 (defn- nws-station-list-reply
   "A page of the National Weather Service's station list, at BASE-URI: every
    station on the first, and none on the one after, as the NWS ends its list
    with an empty page that still names a next one. PAST-THE-END is whether
-   this is that empty page. Garbled when a scenario says so."
+   this is that empty page. Garbled, or with no stations on the first page
+   either, when a scenario says so."
   [^clojure.lang.Atom arrangement ^String base-uri past-the-end]
   (if (garbles-its-station-list? arrangement :nws)
     garbled
     (served (json/write-str {"type"       "FeatureCollection"
-                             "features"   (if past-the-end [] (map as-feature (listed arrangement :nws)))
+                             "features"   (if (or past-the-end (lists-no-stations? arrangement :nws))
+                                            []
+                                            (map as-feature (listed arrangement :nws)))
                              "pagination" {"next" (str base-uri "/stations?cursor=past-the-end")}}))))
 
 (def ^:private realtime-items
@@ -537,6 +548,14 @@
    for the National Weather Service."
   [^clojure.lang.Keyword provider]
   (arrange! assoc [:garbled provider] true)
+  nil)
+
+(defn lists-no-stations!
+  "PROVIDER answers each request for its station list with a list of no
+   stations at all. PROVIDER is the keyword the scenarios name it by: :eccc
+   for ECCC, :nws for the National Weather Service."
+  [^clojure.lang.Keyword provider]
+  (arrange! assoc [:no-stations provider] true)
   nil)
 
 (defn starts-listing!
