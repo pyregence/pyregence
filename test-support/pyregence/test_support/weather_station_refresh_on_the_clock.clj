@@ -18,19 +18,23 @@
   "Refresh STATION-CATALOGUE, an IStationCatalogue, and PARTNER-NETWORKS, an
    IPartnerNetworks, if SCHEDULE, an atom of a refresh schedule
    (pyregence.datatypes.refresh-schedule), says one is due as CLOCK, a
-   pyregence.clock/IClock, reckons now. A refresh that throws is logged, and
-   does not stop the next one. The acceptance run sets the clock back
-   between scenarios, and the schedule counts from there."
+   pyregence.clock/IClock, reckons now. A refresh that does not read
+   everything, or throws, fell short, and the next is due sooner; one that
+   throws is logged, and does not stop the next one. The acceptance run sets
+   the clock back between scenarios, and the schedule counts from there."
   [station-catalogue partner-networks clock ^clojure.lang.Atom schedule]
   (locking schedule
     (let [now (moment/->moment (clock/now-ms clock))]
       (when (refresh-schedule/due? (swap! schedule refresh-schedule/set-back-to now) now)
-        (try
-          (station-catalogue/refresh-stations! station-catalogue)
-          (partner-networks/refresh-networks! partner-networks)
-          (catch Exception ex
-            (log-str "Weather stations not refreshed: " (ex-message ex))))
-        (swap! schedule refresh-schedule/refreshed now)))))
+        (if (try
+              (let [stations-read? (station-catalogue/refresh-stations! station-catalogue)
+                    networks-read? (partner-networks/refresh-networks! partner-networks)]
+                (and stations-read? networks-read?))
+              (catch Exception ex
+                (log-str "Weather stations not refreshed: " (ex-message ex))
+                false))
+          (swap! schedule refresh-schedule/refreshed now)
+          (swap! schedule refresh-schedule/fell-short now))))))
 
 (defrecord ^{:doc "Refreshes STATION-CATALOGUE, an IStationCatalogue, and PARTNER-NETWORKS, an IPartnerNetworks, as SCHEDULE, an atom of a refresh schedule, says, whenever CLOCK, an advanceable clock, is pushed forward."}
   OnTheClockWeatherStationRefresh [station-catalogue partner-networks clock ^clojure.lang.Atom schedule]

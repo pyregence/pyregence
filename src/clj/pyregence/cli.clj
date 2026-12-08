@@ -69,6 +69,12 @@
        (* 1000 60)
        (long)))
 
+(def ^:private refresh-retry-ms
+  "How long to wait after a refresh of the weather stations that could not
+   read everything before trying again, in milliseconds: an agency that was
+   down then is usually back within the hour."
+  (* 60 60 1000))
+
 (defn weather-station-world
   "Everything the weather stations reach in production, from where each agency
    publishes in WEATHER-SERVICES, the hour read from CLOCK, a
@@ -79,8 +85,9 @@
    such as \"https://dd.weather.gc.ca\"; :nws-api-uri, the NWS's API root, such
    as \"https://api.weather.gov\"; and :request-timeout-ms, a whole number of
    milliseconds, such as 10000. The station catalogue and partner networks
-   are read again every REFRESH-PERIOD-MS, a long count of milliseconds, once
-   the get-weather-stations worker runs the world's refresh."
+   are read again every REFRESH-PERIOD-MS, a long count of milliseconds, or
+   an hour after a refresh that fell short, once the get-weather-stations
+   worker runs the world's refresh."
   [{:keys [eccc-api-uri eccc-datamart-uri nws-api-uri request-timeout-ms] :as weather-services} clock ^long refresh-period-ms]
   (let [observation-normalizer (=>ObservationNormalizer (=>UnitNormalizer))
         partner-networks       (arch.partner-networks.datamart/PartnerNetworks eccc-datamart-uri request-timeout-ms clock)
@@ -99,7 +106,7 @@
                                                   (arch.source.nws-latest-observation/Source nws-api-uri request-timeout-ms observation-normalizer)))
                    station-catalogue
                    partner-networks
-                   (arch.weather-station-refresh.sleeping/WeatherStationRefresh station-catalogue partner-networks refresh-period-ms))))
+                   (arch.weather-station-refresh.sleeping/WeatherStationRefresh station-catalogue partner-networks refresh-period-ms refresh-retry-ms))))
 
 (defn run
   "The dispatch, with no opinion about what this process was composed out of.
