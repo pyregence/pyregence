@@ -136,3 +136,45 @@
                  (partner-networks/networks-of partner-networks "1029")))))
       (finally
         (.stop datamart 0)))))
+
+(deftest a-network-missing-from-the-days-partners-listing-keeps-its-stations
+  ;; On the second refresh the partners listing no longer names bc-forestry,
+  ;; as before its first file of the day.
+  (let [not-filed? (atom false)
+        datamart   (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
+                     (.createContext "/20261130/WXO-DD/observations/swob-ml/partners/"
+                                     (reify
+                                       HttpHandler
+                                       (handle [_ exchange]
+                                         (let [listed {"/20261130/WXO-DD/observations/swob-ml/partners/"
+                                                       (if @not-filed? ["ab-firewx/"] ["ab-firewx/" "bc-forestry/"])
+                                                       "/20261130/WXO-DD/observations/swob-ml/partners/ab-firewx/20261130/"
+                                                       ["3050019/"]
+                                                       "/20261130/WXO-DD/observations/swob-ml/partners/bc-forestry/20261130/"
+                                                       ["1029/"]}
+                                               path   (.getPath (.getRequestURI exchange))
+                                               reply  (.getBytes (apply str (map (fn [entry] (str "<a href=\"" entry "\">" entry "</a>"))
+                                                                                 (get listed path)))
+                                                                 "UTF-8")]
+                                           (.sendResponseHeaders exchange 200 (alength reply))
+                                           (with-open [body (.getResponseBody exchange)]
+                                             (.write body reply))))))
+                     (.start))]
+    (try
+      (wiring/with-wiring
+        (reify
+          wiring/IWiring
+          (-partner-networks [_]
+            (arch.partner-networks.datamart/PartnerNetworks (str "http://127.0.0.1:" (.getPort (.getAddress datamart)))
+                                                            1000
+                                                            (reify
+                                                              clock/IClock
+                                                              (now-ms [_] 1796070600000)))))
+        (let [partner-networks (arch.partner-networks/=>PartnerNetworks)]
+          (partner-networks/refresh-networks! partner-networks)
+          (reset! not-filed? true)
+          (partner-networks/refresh-networks! partner-networks)
+          (is (= #{"bc-forestry"}
+                 (partner-networks/networks-of partner-networks "1029")))))
+      (finally
+        (.stop datamart 0)))))
