@@ -6,8 +6,8 @@
    no way to hand them anything, so a binding made in a root never reaches them.
    Only those functions read it; everything below them is handed what it needs.")
 
-(defrecord ^{:doc "What a composition root built: SOURCE-REGISTRY, an ISourceRegistry (pyregence.api.source-registry); STATION-CATALOGUE, an IStationCatalogue (pyregence.api.station-catalogue); and PARTNER-NETWORKS, an IPartnerNetworks (pyregence.api.partner-networks)."}
-  World [source-registry station-catalogue partner-networks])
+(defrecord ^{:doc "What a composition root built: SOURCE-REGISTRY, an ISourceRegistry (pyregence.api.source-registry); STATION-CATALOGUE, an IStationCatalogue (pyregence.api.station-catalogue); PARTNER-NETWORKS, an IPartnerNetworks (pyregence.api.partner-networks); and WEATHER-STATION-REFRESH, an IJob (pyregence.api.job) that keeps the last two current."}
+  World [source-registry station-catalogue partner-networks weather-station-refresh])
 
 (defonce ^:private world
   ;; defonce so that reloading this namespace at a REPL does not drop the world
@@ -43,3 +43,8 @@
   "Which of ECCC's partner networks publishes each partner station's files."
   []
   (:partner-networks (get-world)))
+
+(defn weather-station-refresh
+  "The job that keeps the station catalogue and partner networks current."
+  []
+  (:weather-station-refresh (get-world)))

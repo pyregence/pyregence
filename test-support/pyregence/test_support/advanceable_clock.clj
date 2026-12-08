@@ -47,6 +47,18 @@
     (swap! (:offset c) + ms)
     (throw (ex-info "This process was not launched with an advanceable clock" {}))))
 
+(defn when-advanced!
+  "Call F, a function of no arguments, each time CLOCK, an advanceable clock,
+   is pushed forward, inside the push; KEY names the call for
+   `stop-watching!`."
+  [clock key f]
+  (add-watch (:offset clock) key (fn [_ _ _ _] (f))))
+
+(defn stop-watching!
+  "No longer call what `when-advanced!` registered under KEY on CLOCK."
+  [clock key]
+  (remove-watch (:offset clock) key))
+
 (defn reset-clock!
   "Return this process to real time."
   []

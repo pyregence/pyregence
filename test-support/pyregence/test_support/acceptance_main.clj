@@ -29,11 +29,22 @@
             [pyregence.runtime.world              :as world]
             [pyregence.test-support.advanceable-clock :as advanceable]
             [pyregence.test-support.stand-in-weather-services :as stand-in]
-            [pyregence.wiring                     :as wiring]))
+            [pyregence.test-support.weather-station-refresh-on-the-clock :as weather-station-refresh-on-the-clock]
+            [pyregence.wiring                     :as wiring]
+            [triangulum.config                    :refer [get-config]]))
 
 (def ^:private request-timeout-ms
   "As `pyregence.cli` publishes it for a config.edn that names none."
   10000)
+
+(defn- refresh-period-ms
+  "How long to wait between refreshes of the weather stations, in
+   milliseconds, as config.edn names it in minutes, which `pyregence.cli`
+   reads the same way."
+  ^long []
+  (->> (get-config :pyregence.weather-stations/get-observation-stations-every-n-minutes)
+       (* 1000 60)
+       (long)))
 
 (defn- station-lists
   "Every agency's station list (pyregence.datatypes.station-list), asked for
@@ -57,7 +68,8 @@
    the live ones, composed as `pyregence.cli/weather-station-world` composes
    them, reaching the stand-in ECCC, and so is the station catalogue, reading
    each agency's station list from it; the National Weather Service's source
-   stays a stand-in."
+   stays a stand-in. The catalogue and partner networks are read again as
+   the acceptance clock is pushed, not on a thread that sleeps."
   [& args]
   (let [its-clock   (advanceable/advanceable-clock)
         arrangement (stand-in/shared-arrangement)
@@ -66,7 +78,8 @@
     (wiring/with-wiring (wiring/->ServerWiring)
       (let [observation-normalizer (=>ObservationNormalizer (=>UnitNormalizer))
             captured               (stand-in/captured-readings observation-normalizer)
-            partner-networks       (arch.partner-networks.datamart/PartnerNetworks eccc-uri request-timeout-ms its-clock)]
+            partner-networks       (arch.partner-networks.datamart/PartnerNetworks eccc-uri request-timeout-ms its-clock)
+            station-catalogue      (arch.station-catalogue.over-the-wire/StationCatalogue (station-lists eccc-uri) request-timeout-ms)]
         (world/set-world!
          (world/->World (-> (=>SourceRegistry)
                             (source-registry/register! source-type/swob-realtime
@@ -80,6 +93,10 @@
                                                                                    its-clock))
                             (source-registry/register! source-type/nws-latest-observation
                                                        (stand-in/realtime-source arrangement captured its-clock)))
-                        (arch.station-catalogue.over-the-wire/StationCatalogue (station-lists eccc-uri) request-timeout-ms)
-                        partner-networks)))))
+                        station-catalogue
+                        partner-networks
+                        (weather-station-refresh-on-the-clock/WeatherStationRefresh station-catalogue
+                                                                                    partner-networks
+                                                                                    its-clock
+                                                                                    (refresh-period-ms)))))))
   (cli/run args))

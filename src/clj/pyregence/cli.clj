@@ -9,6 +9,7 @@
    [pyregence.archetypes.source.swob-ml                        :as arch.source.swob-ml]
    [pyregence.archetypes.source.swob-realtime                  :as arch.source.swob-realtime]
    [pyregence.archetypes.station-catalogue.over-the-wire       :as arch.station-catalogue.over-the-wire]
+   [pyregence.archetypes.weather-station-refresh.sleeping      :as arch.weather-station-refresh.sleeping]
    [pyregence.archetypes.station-list-parser.environment-canada :as arch.station-list-parser.environment-canada]
    [pyregence.archetypes.station-list-parser.national-weather-service :as arch.station-list-parser.national-weather-service]
    [pyregence.archetypes.unit-normalizer                       :refer [=>UnitNormalizer]]
@@ -60,6 +61,14 @@
                                 {"User-Agent"    asked-by
                                  "Feature-Flags" "obs_station_provider"})])
 
+(defn- refresh-period-ms
+  "How long to wait between refreshes of the weather stations, in
+   milliseconds, as config.edn names it in minutes."
+  ^long []
+  (->> (get-config :pyregence.weather-stations/get-observation-stations-every-n-minutes)
+       (* 1000 60)
+       (long)))
+
 (defn weather-station-world
   "Everything the weather stations reach in production, from where each agency
    publishes in WEATHER-SERVICES, the hour read from CLOCK, a
@@ -69,10 +78,13 @@
    \"https://api.weather.gc.ca\"; :eccc-datamart-uri, ECCC's Datamart root,
    such as \"https://dd.weather.gc.ca\"; :nws-api-uri, the NWS's API root, such
    as \"https://api.weather.gov\"; and :request-timeout-ms, a whole number of
-   milliseconds, such as 10000."
-  [{:keys [eccc-api-uri eccc-datamart-uri nws-api-uri request-timeout-ms] :as weather-services} clock]
+   milliseconds, such as 10000. The station catalogue and partner networks
+   are read again every REFRESH-PERIOD-MS, a long count of milliseconds, once
+   the get-weather-stations worker runs the world's refresh."
+  [{:keys [eccc-api-uri eccc-datamart-uri nws-api-uri request-timeout-ms] :as weather-services} clock ^long refresh-period-ms]
   (let [observation-normalizer (=>ObservationNormalizer (=>UnitNormalizer))
-        partner-networks       (arch.partner-networks.datamart/PartnerNetworks eccc-datamart-uri request-timeout-ms clock)]
+        partner-networks       (arch.partner-networks.datamart/PartnerNetworks eccc-datamart-uri request-timeout-ms clock)
+        station-catalogue      (arch.station-catalogue.over-the-wire/StationCatalogue (station-lists weather-services) request-timeout-ms)]
     (world/->World (-> (=>SourceRegistry)
                        (source-registry/register! source-type/swob-realtime
                                                   (arch.source.swob-realtime/Source eccc-api-uri request-timeout-ms observation-normalizer))
@@ -85,8 +97,9 @@
                                                                               clock))
                        (source-registry/register! source-type/nws-latest-observation
                                                   (arch.source.nws-latest-observation/Source nws-api-uri request-timeout-ms observation-normalizer)))
-                   (arch.station-catalogue.over-the-wire/StationCatalogue (station-lists weather-services) request-timeout-ms)
-                   partner-networks)))
+                   station-catalogue
+                   partner-networks
+                   (arch.weather-station-refresh.sleeping/WeatherStationRefresh station-catalogue partner-networks refresh-period-ms))))
 
 (defn run
   "The dispatch, with no opinion about what this process was composed out of.
@@ -127,6 +140,6 @@
     (wiring/with-wiring (wiring/->ServerWiring)
       (-> published-weather-services
           (merge (get-config :pyregence.weather-stations/weather-services))
-          (weather-station-world system-clock)
+          (weather-station-world system-clock (refresh-period-ms))
           world/set-world!)))
   (run args))

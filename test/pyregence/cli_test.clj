@@ -14,7 +14,8 @@
                                                     :eccc-datamart-uri  "https://dd.weather.gc.ca"
                                                     :nws-api-uri        "https://api.weather.gov"
                                                     :request-timeout-ms 10000}
-                                                   (clock/->SystemClock))))
+                                                   (clock/->SystemClock)
+                                                   (* 24 60 60 1000))))
     (is (= #{source-type/swob-realtime source-type/swob-ml source-type/nws-latest-observation}
            (source-registry/source-types (world/source-registry))))
     (finally
