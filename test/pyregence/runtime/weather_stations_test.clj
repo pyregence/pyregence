@@ -82,9 +82,13 @@
         (weather-stations/use-weather-services! {})
         (weather-stations/refresh-weather-stations!)
         (finally
-          (weather-stations/use-weather-services! nil))))
+          (reset! @#'weather-stations/weather-services nil))))
     (is (= #{:station-catalogue :partner-networks} @refreshed))))
 
 (deftest refreshing-before-a-root-sets-the-weather-services-says-so
   (is (thrown-with-msg? clojure.lang.ExceptionInfo #"No weather services are set"
                         (weather-stations/refresh-weather-stations!))))
+
+(deftest a-config-that-names-no-weather-services-stops-the-start
+  (is (thrown-with-msg? clojure.lang.ExceptionInfo #":pyregence.weather-stations/weather-services"
+                        (weather-stations/use-weather-services! nil))))

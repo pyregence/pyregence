@@ -19,7 +19,7 @@
             [pyregence.test-support.stand-in-weather-services :as stand-in]))
 
 (def ^:private request-timeout-ms
-  "As `pyregence.cli` publishes it for a config.edn that names none."
+  "As config.default.edn names it."
   10000)
 
 (defn -main

@@ -6,18 +6,11 @@
    [pyregence.sentry                   :as sentry]
    [triangulum.build-db                :as build-db]
    [triangulum.cli                     :refer [get-cli-options]]
-   [triangulum.config                  :refer [get-config]]
+   [triangulum.config                  :as config]
    [triangulum.server                  :as server]))
 
 (def cli-actions {:server   {:description "Manage web-server"}
                   :build-db {:description "Manage database"}})
-
-(def ^:private published-weather-services
-  "Where each agency publishes, for a config.edn that names none."
-  {:eccc-api-uri       "https://api.weather.gc.ca"
-   :eccc-datamart-uri  "https://dd.weather.gc.ca"
-   :nws-api-uri        "https://api.weather.gov"
-   :request-timeout-ms 10000})
 
 (defn run
   "The dispatch, with no opinion about what this process was composed out of.
@@ -48,12 +41,11 @@
    clock that is the whole of the decision -- `pyregence.clock` holds what it
    is handed and chooses nothing -- and it is why there is no launch flag or
    config key naming a clock: selecting one means having a different root, and
-   only test-support has one. Where the agencies publish can be named in
-   config.edn, under :pyregence.weather-stations/weather-services; a config
-   that names none reaches the agencies' public services."
+   only test-support has one. Where the agencies publish is read from
+   config.edn, under :pyregence.weather-stations/weather-services, and a
+   config that names none stops the start."
   [& args]
   (clock/install! (clock/->SystemClock))
   (sentry/init!)
-  (weather-stations/use-weather-services! (merge published-weather-services
-                                                 (get-config :pyregence.weather-stations/weather-services)))
+  (weather-stations/use-weather-services! (config/get-config :pyregence.weather-stations/weather-services))
   (run args))

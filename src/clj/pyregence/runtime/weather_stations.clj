@@ -24,6 +24,10 @@
    names them. Called by a composition root before anything serves a
    request."
   [services]
+  (when-not services
+    (throw (ex-info (str "config.edn names no :pyregence.weather-stations/weather-services; "
+                         "copy it from config.default.edn.")
+                    {})))
   (reset! weather-services services))
 
 (defn- services
