@@ -7,7 +7,9 @@
      (pyregence.datatypes.station-listing).")
   (refresh-stations! [station-catalogue]
     "Read again every station the agencies list, for `get-stations!` to
-     answer with from now on."))
+     answer with from now on. Answers true when every agency's list was
+     read, and false when the refresh fell short: a list that could not be
+     read, or named no stations, keeps the stations last read of it."))
 
 (defn station-catalogue?
   "Whether X answers as a station catalogue."

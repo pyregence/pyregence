@@ -8,7 +8,7 @@
   (networks-of [_ station-directory]
     (get networks-by-station-directory station-directory #{}))
   (refresh-networks! [_]
-    nil))
+    true))
 
 (defn PartnerNetworks
   "Named for the concept, as every realization's one exported constructor is.

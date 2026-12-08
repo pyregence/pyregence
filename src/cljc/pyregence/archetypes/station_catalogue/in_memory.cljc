@@ -9,7 +9,7 @@
   (get-stations! [_]
     listings)
   (refresh-stations! [_]
-    nil))
+    true))
 
 (defn StationCatalogue
   "Named for the concept, as every realization's one exported constructor is.

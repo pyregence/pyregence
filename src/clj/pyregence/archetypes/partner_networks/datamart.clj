@@ -117,14 +117,29 @@
   (into #{} cat (vals held)))
 
 (defn- station-directories-today!
-  "The station directories NETWORK filed on DAY, or no listing when its
-   listing cannot be read or LISTED-TODAY, the set of networks the day's
-   partners listing names, does not name it. URI, TIMEOUT-MS and DAY as
+  "The station directories NETWORK filed on DAY: none when LISTED-TODAY, the
+   set of networks the day's partners listing names, does not name it, and
+   no listing when its listing cannot be read. URI, TIMEOUT-MS and DAY as
    `station-directories!` takes them."
   [^String uri timeout-ms ^String day ^clojure.lang.IPersistentSet listed-today ^String network]
   (if (contains? listed-today network)
     (station-directories! uri timeout-ms day network)
-    no-listing))
+    []))
+
+(defn- station-directories-by-network!
+  "For each network LISTED-TODAY names, and each HELD names, the station
+   directories it filed on DAY, as `station-directories-today!` answers:
+   e.g. {\"bc-forestry\" (\"1002\" \"1029\")}. URI is the Datamart's base URI
+   with no trailing slash, e.g. \"https://dd.weather.gc.ca\"; DAY is the UTC
+   date as yyyyMMdd, e.g. \"20261130\"; LISTED-TODAY is a sequence of the
+   Datamart partner-network directory names the day's partners listing
+   names, e.g. (\"ab-firewx\" \"bc-forestry\"); HELD is what the last refresh
+   learned, as `held-directories` reads it."
+  [^String uri timeout-ms ^String day ^clojure.lang.IPersistentMap held ^clojure.lang.Sequential listed-today]
+  (->> (into (held-networks held) listed-today)
+       (map (fn [network]
+              [network (station-directories-today! uri timeout-ms day (set listed-today) network)]))
+       (into {})))
 
 (defn- known-station-directories
   "The station directories NETWORK is known to file: every one HELD for it,
@@ -135,14 +150,10 @@
                     (when-not (= no-listing listed) listed))))
 
 (defn- networks-by-station-directory
-  "For each network LISTED-TODAY names, and each HELD names, the station
-   directories it is known to file, as the networks that hold each
-   directory: e.g. {\"1029\" #{\"bc-forestry\"}}. URI is the Datamart's base
-   URI with no trailing slash, e.g. \"https://dd.weather.gc.ca\"; DAY is the
-   UTC date as yyyyMMdd, e.g. \"20261130\"; LISTED-TODAY is a sequence of the
-   Datamart partner-network directory names the day's partners listing
-   names, e.g. (\"ab-firewx\" \"bc-forestry\"); HELD is what the last refresh
-   learned, as `held-directories` reads it.
+  "For each network in LISTED-BY-NETWORK, as `station-directories-by-network!`
+   answers, the station directories it is known to file, as the networks
+   that hold each directory: e.g. {\"1029\" #{\"bc-forestry\"}}. HELD is what
+   the last refresh learned, as `held-directories` reads it.
 
    What a refresh learns is added to what it held and nothing is dropped: a
    network's day listing names only the stations that have filed so far
@@ -150,15 +161,20 @@
    listing does not name yet, says nothing about where a station files. A
    station that moved networks keeps its old one too, which costs a lookup
    that is not served before the one that is."
-  [^String uri timeout-ms ^String day ^clojure.lang.IPersistentMap held ^clojure.lang.Sequential listed-today]
-  (->> (into (held-networks held) listed-today)
-       (mapcat (fn [network]
-                 (->> (station-directories-today! uri timeout-ms day (set listed-today) network)
-                      (known-station-directories held network)
+  [^clojure.lang.IPersistentMap held ^clojure.lang.IPersistentMap listed-by-network]
+  (->> listed-by-network
+       (mapcat (fn [[network listed]]
+                 (->> (known-station-directories held network listed)
                       (map (fn [station-directory] [station-directory network])))))
        (reduce (fn [learned [station-directory network]]
                  (update learned station-directory (fnil conj #{}) network))
                {})))
+
+(defn- read-every-listing?
+  "Whether every network in LISTED-BY-NETWORK, as
+   `station-directories-by-network!` answers, had its listing read."
+  [^clojure.lang.IPersistentMap listed-by-network]
+  (not-any? (fn [listed] (= no-listing listed)) (vals listed-by-network)))
 
 (defrecord ^{:doc "Partner networks read from the Datamart at URI, each request waited on for no longer than TIMEOUT-MS, the day read from CLOCK, a pyregence.clock/IClock, holding what it last learned in LEARNED, an atom. URI is the Datamart's base URI with no trailing slash, e.g. \"https://dd.weather.gc.ca\". LEARNED holds a map from each station directory, a partner station's IATA id lower-cased, to the set of partner-network directory names that hold it, e.g. {\"1029\" #{\"bc-forestry\"}}; {} before the first refresh."}
   DatamartPartnerNetworks [^String uri ^long timeout-ms clock ^clojure.lang.Atom learned]
@@ -167,12 +183,14 @@
     (get @learned station-directory #{}))
   (refresh-networks! [_]
     (let [day     (day-of clock)
+          held    @learned
           listing (listing-at! timeout-ms (partners-url uri day))]
-      (when-not (= no-listing listing)
-        (->> (directories-in listing)
-             (networks-by-station-directory uri timeout-ms day @learned)
-             (reset! learned))))
-    nil))
+      (if (= no-listing listing)
+        false
+        (let [listed-by-network (->> (directories-in listing)
+                                     (station-directories-by-network! uri timeout-ms day held))]
+          (reset! learned (networks-by-station-directory held listed-by-network))
+          (read-every-listing? listed-by-network))))))
 
 (defn PartnerNetworks
   "Named for the concept, as every realization's one exported constructor is.

@@ -13,4 +13,6 @@
      \"bc-forestry\".")
   (refresh-networks! [partner-networks]
     "Learn again which networks hold which station directories, for
-     `networks-of` to answer with from now on."))
+     `networks-of` to answer with from now on. Answers true when every
+     listing was read, and false when the refresh fell short: a network
+     whose listing could not be read keeps what was last learned of it."))

@@ -89,14 +89,14 @@
 
 (defn- listed-again
   "Every station STATION-LIST, a station list
-   (pyregence.datatypes.station-list), lists now, or those HELD for it when its
-   agency cannot list them or lists none. HELD maps each station list to the
-   station listings (pyregence.datatypes.station-listing) last read of it."
-  [^clojure.lang.IPersistentMap held station-list ^long timeout-ms]
-  (let [listed (listings-in! station-list timeout-ms)]
-    (if (listed-anything? listed)
-      listed
-      (get held station-list []))))
+   (pyregence.datatypes.station-list), lists now, LISTED, as `listings-in!`
+   answers, or those HELD for it when its agency cannot list them or lists
+   none. HELD maps each station list to the station listings
+   (pyregence.datatypes.station-listing) last read of it."
+  [^clojure.lang.IPersistentMap held station-list listed]
+  (if (listed-anything? listed)
+    listed
+    (get held station-list [])))
 
 (defrecord ^{:doc "A station catalogue reading STATION-LISTS, a vector of station lists (pyregence.datatypes.station-list), over the wire, each request waited on for no longer than TIMEOUT-MS, holding in LISTINGS, an atom of a map from each station list to the station listings (pyregence.datatypes.station-listing), what it last read of each."}
   OverTheWireStationCatalogue [^clojure.lang.IPersistentVector station-lists ^long timeout-ms ^clojure.lang.Atom listings]
@@ -105,12 +105,15 @@
     (let [held @listings]
       (into [] (mapcat (fn [station-list] (get held station-list))) station-lists)))
   (refresh-stations! [_]
-    (let [held @listings]
-      (->> station-lists
-           (map (fn [station-list] [station-list (listed-again held station-list timeout-ms)]))
+    (let [held   @listings
+          listed (->> station-lists
+                      (map (fn [station-list] [station-list (listings-in! station-list timeout-ms)]))
+                      (into {}))]
+      (->> listed
+           (map (fn [[station-list listed-now]] [station-list (listed-again held station-list listed-now)]))
            (into {})
-           (reset! listings)))
-    nil))
+           (reset! listings))
+      (every? listed-anything? (vals listed)))))
 
 (defn StationCatalogue
   "Named for the concept, as every realization's one exported constructor is.
