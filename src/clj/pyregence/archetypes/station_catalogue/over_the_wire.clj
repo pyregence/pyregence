@@ -33,17 +33,26 @@
   [^clojure.lang.IPersistentMap response]
   (= 200 (:status response)))
 
+(defn- a-page-of?
+  "Whether RESPONSE serves a page of STATION-LIST, a station list
+   (pyregence.datatypes.station-list): served, and a page of a station list as
+   the list's parser reads one, not an error page in its place. RESPONSE is
+   the map clj-http answers with."
+  [station-list ^clojure.lang.IPersistentMap response]
+  (and (served? response)
+       (station-list-parser/station-list? (station-list/station-list-parser station-list) (:body response))))
+
 (defn- page-at!
   "The page of STATION-LIST, a station list (pyregence.datatypes.station-list),
-   at URL, as its agency sends it, or no page when the agency cannot be reached
-   or does not serve it. URL is where the page is: the station list's first
+   at URL, as its agency sends it, or no page when the agency cannot be reached,
+   does not serve it, or serves something that is not a page of it. URL is where the page is: the station list's first
    page, or the next page its parser names, such as
    \"https://api.weather.gc.ca/collections/swob-stations/items?f=json&lang=en&limit=5000\"
    or \"https://api.weather.gov/stations?cursor=<opaque token>\"."
   [station-list ^long timeout-ms ^String url]
   (try
     (let [response (client/request (page-request station-list timeout-ms url))]
-      (if (served? response)
+      (if (a-page-of? station-list response)
         (:body response)
         no-page))
     (catch IOException _

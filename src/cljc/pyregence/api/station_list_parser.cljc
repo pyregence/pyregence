@@ -3,6 +3,11 @@
    station listings.")
 
 (defprotocol IStationListParser
+  (station-list? [station-list-parser reply]
+    "Whether REPLY, a String, the body of an agency's answer to a request for
+     its stations, is a page of its station list at all, as
+     `parse-station-list` takes one. An error page a proxy serves in its
+     place, with a 200, is not.")
   (parse-station-list [station-list-parser reply]
     "The station listings (pyregence.datatypes.station-listing) in REPLY, a
      String, the body of an agency's answer to a request for its stations: one

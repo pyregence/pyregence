@@ -15,6 +15,15 @@
   [^String reply]
   (json/read-str reply :key-fn keyword))
 
+(defn- feature-collection?
+  "Whether REPLY, a String, reads as a GeoJSON FeatureCollection: JSON whose
+   :features are a sequence of features."
+  [^String reply]
+  (try
+    (sequential? (:features (json/read-str reply :key-fn keyword)))
+    (catch Exception _
+      false)))
+
 (defn- features
   "The features of REPLY, one per station. REPLY is one page of an ECCC station
    list, a JSON String: a GeoJSON FeatureCollection, one feature per station,
@@ -60,6 +69,8 @@
 (defrecord ^{:doc "A station list parser reading ECCC's GeoJSON."}
   EnvironmentCanadaStationListParser []
   station-list-parser/IStationListParser
+  (station-list? [_ reply]
+    (feature-collection? reply))
   (parse-station-list [_ reply]
     (->> (features reply)
          (map as-listing)))
