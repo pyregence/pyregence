@@ -110,19 +110,37 @@
             station-directory))
         held))
 
+(defn- held-networks
+  "Every network HELD names, HELD being what a refresh last learned, as
+   `held-directories` reads it."
+  [^clojure.lang.IPersistentMap held]
+  (into #{} cat (vals held)))
+
+(defn- station-directories-today!
+  "The station directories NETWORK filed on DAY, or no listing when its
+   listing cannot be read or LISTED-TODAY, the set of networks the day's
+   partners listing names, does not name it. URI, TIMEOUT-MS and DAY as
+   `station-directories!` takes them."
+  [^String uri timeout-ms ^String day ^clojure.lang.IPersistentSet listed-today ^String network]
+  (if (contains? listed-today network)
+    (station-directories! uri timeout-ms day network)
+    no-listing))
+
 (defn- networks-by-station-directory
-  "For each of NETWORKS, a sequence of network names, its station directories
-   on DAY, as the networks that hold each directory: e.g.
+  "For each network LISTED-TODAY names, and each HELD names, its station
+   directories on DAY, as the networks that hold each directory: e.g.
    {\"1029\" #{\"bc-forestry\"}}. URI is the Datamart's base URI with no
    trailing slash, e.g. \"https://dd.weather.gc.ca\"; DAY is the UTC date as
-   yyyyMMdd, e.g. \"20261130\"; each network is a Datamart partner-network
-   directory name, e.g. (\"ab-firewx\" \"bc-forestry\"). A network whose
-   listing cannot be read keeps the station directories HELD for it, HELD
-   being what the last refresh learned, as `held-directories` reads it."
-  [^String uri timeout-ms ^String day ^clojure.lang.IPersistentMap held ^clojure.lang.Sequential networks]
-  (->> networks
+   yyyyMMdd, e.g. \"20261130\"; LISTED-TODAY is a sequence of the Datamart
+   partner-network directory names the day's partners listing names, e.g.
+   (\"ab-firewx\" \"bc-forestry\"). A network whose listing cannot be read,
+   or that the day's listing does not name, keeps the station directories
+   HELD for it, HELD being what the last refresh learned, as
+   `held-directories` reads it."
+  [^String uri timeout-ms ^String day ^clojure.lang.IPersistentMap held ^clojure.lang.Sequential listed-today]
+  (->> (into (held-networks held) listed-today)
        (mapcat (fn [network]
-                 (let [listed (station-directories! uri timeout-ms day network)]
+                 (let [listed (station-directories-today! uri timeout-ms day (set listed-today) network)]
                    (map (fn [station-directory] [station-directory network])
                         (if (= no-listing listed)
                           (held-directories held network)
