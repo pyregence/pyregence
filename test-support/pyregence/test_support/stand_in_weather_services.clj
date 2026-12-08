@@ -153,7 +153,8 @@
    [:stopped-updating at-ms], at-ms a long count of milliseconds since the
    epoch; keyed by a provider alone, such as :nws, it holds :down or
    [:not-answering released], RELEASED a promise; keyed by
-   [:unlisted network], such as [:unlisted :bc-wildfire-service], or
+   [:unlisted network] or [:not-filed-today network], such as
+   [:unlisted :bc-wildfire-service], or
    [:listed station], such as [:listed :sacramento-mather], or
    [:garbled provider] or [:no-stations provider], such as [:garbled :nws],
    it holds true."
@@ -234,6 +235,17 @@
            (= :stopped-updating
               (first arranged)))          (served (observed-at captured captured-realtime-at (moment/->moment (second arranged))))
       :else                               (served (observed-at captured captured-realtime-at (moment/->moment (clock/now-ms clock)))))))
+
+(defn- partners-listing-reply
+  "The Datamart's listing of the partner networks that filed today, without
+   any a scenario says has not filed today."
+  [^clojure.lang.Atom arrangement]
+  (let [not-filed (->> scenario-networks
+                       (keep (fn [[network word]] (when (get @arrangement [:not-filed-today word]) network)))
+                       (into #{}))]
+    (served (->> (str/split-lines (slurp (io/resource (:partners captured-eccc))))
+                 (remove (fn [line] (some (fn [network] (str/includes? line (str "href=\"" network "/\""))) not-filed)))
+                 (str/join "\n")))))
 
 (defn- network-listing-reply
   "The Datamart's listing of the stations NETWORK filed today, or failing
@@ -387,7 +399,7 @@
                                            (-> (clock/now-ms clock) moment/->moment moment/start-of-hour)))
 
     partners-listing
-    :>> (fn [_] (captured-or-not-served (:partners captured-eccc)))
+    :>> (fn [_] (partners-listing-reply arrangement))
 
     network-listing
     :>> (fn [[_ network]] (network-listing-reply arrangement network))
@@ -548,6 +560,15 @@
    for the National Weather Service."
   [^clojure.lang.Keyword provider]
   (arrange! assoc [:garbled provider] true)
+  nil)
+
+(defn has-not-filed-today!
+  "The Datamart's listing of today's partner networks does not name NETWORK,
+   as before a network's first file of the day. NETWORK is the keyword the
+   scenarios name it by: :bc-wildfire-service (the Datamart's
+   \"bc-forestry\")."
+  [^clojure.lang.Keyword network]
+  (arrange! assoc [:not-filed-today network] true)
   nil)
 
 (defn lists-no-stations!
