@@ -553,6 +553,14 @@
   (arrange! assoc provider :down)
   nil)
 
+(defn is-back-up!
+  "Every service PROVIDER publishes through answers again, after `is-down!`.
+   PROVIDER is the keyword the scenarios name it by: :eccc for ECCC, :nws for
+   the National Weather Service."
+  [^clojure.lang.Keyword provider]
+  (arrange! dissoc provider)
+  nil)
+
 (defn stops-answering!
   "Every service PROVIDER publishes through takes each request and never
    answers it, for every station, until `reset-weather-service!`. PROVIDER is
