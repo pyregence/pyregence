@@ -126,25 +126,36 @@
     (station-directories! uri timeout-ms day network)
     no-listing))
 
+(defn- known-station-directories
+  "The station directories NETWORK is known to file: every one HELD for it,
+   as `held-directories` reads it, and every one LISTED today, LISTED being
+   what `station-directories-today!` answered, or no listing."
+  [^clojure.lang.IPersistentMap held ^String network listed]
+  (distinct (concat (held-directories held network)
+                    (when-not (= no-listing listed) listed))))
+
 (defn- networks-by-station-directory
-  "For each network LISTED-TODAY names, and each HELD names, its station
-   directories on DAY, as the networks that hold each directory: e.g.
-   {\"1029\" #{\"bc-forestry\"}}. URI is the Datamart's base URI with no
-   trailing slash, e.g. \"https://dd.weather.gc.ca\"; DAY is the UTC date as
-   yyyyMMdd, e.g. \"20261130\"; LISTED-TODAY is a sequence of the Datamart
-   partner-network directory names the day's partners listing names, e.g.
-   (\"ab-firewx\" \"bc-forestry\"). A network whose listing cannot be read,
-   or that the day's listing does not name, keeps the station directories
-   HELD for it, HELD being what the last refresh learned, as
-   `held-directories` reads it."
+  "For each network LISTED-TODAY names, and each HELD names, the station
+   directories it is known to file, as the networks that hold each
+   directory: e.g. {\"1029\" #{\"bc-forestry\"}}. URI is the Datamart's base
+   URI with no trailing slash, e.g. \"https://dd.weather.gc.ca\"; DAY is the
+   UTC date as yyyyMMdd, e.g. \"20261130\"; LISTED-TODAY is a sequence of the
+   Datamart partner-network directory names the day's partners listing
+   names, e.g. (\"ab-firewx\" \"bc-forestry\"); HELD is what the last refresh
+   learned, as `held-directories` reads it.
+
+   What a refresh learns is added to what it held and nothing is dropped: a
+   network's day listing names only the stations that have filed so far
+   that day, and a listing that cannot be read, or a network the day's
+   listing does not name yet, says nothing about where a station files. A
+   station that moved networks keeps its old one too, which costs a lookup
+   that is not served before the one that is."
   [^String uri timeout-ms ^String day ^clojure.lang.IPersistentMap held ^clojure.lang.Sequential listed-today]
   (->> (into (held-networks held) listed-today)
        (mapcat (fn [network]
-                 (let [listed (station-directories-today! uri timeout-ms day (set listed-today) network)]
-                   (map (fn [station-directory] [station-directory network])
-                        (if (= no-listing listed)
-                          (held-directories held network)
-                          listed)))))
+                 (->> (station-directories-today! uri timeout-ms day (set listed-today) network)
+                      (known-station-directories held network)
+                      (map (fn [station-directory] [station-directory network])))))
        (reduce (fn [learned [station-directory network]]
                  (update learned station-directory (fnil conj #{}) network))
                {})))
