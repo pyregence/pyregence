@@ -19,10 +19,12 @@
    IPartnerNetworks, if SCHEDULE, an atom of a refresh schedule
    (pyregence.datatypes.refresh-schedule), says one is due as CLOCK, a
    pyregence.clock/IClock, reckons now. A refresh that throws is logged, and
-   does not stop the next one."
+   does not stop the next one. The acceptance run sets the clock back
+   between scenarios, and the schedule counts from there."
   [station-catalogue partner-networks clock ^clojure.lang.Atom schedule]
   (locking schedule
     (let [now (moment/->moment (clock/now-ms clock))]
+      (swap! schedule refresh-schedule/set-back-to now)
       (when (refresh-schedule/due? @schedule now)
         (try
           (station-catalogue/refresh-stations! station-catalogue)
