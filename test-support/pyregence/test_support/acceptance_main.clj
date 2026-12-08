@@ -18,11 +18,14 @@
             [pyregence.archetypes.source-registry :refer [=>SourceRegistry]]
             [pyregence.archetypes.source.swob-ml  :as arch.source.swob-ml]
             [pyregence.archetypes.source.swob-realtime :as arch.source.swob-realtime]
-            [pyregence.archetypes.station-catalogue.in-memory :as arch.station-catalogue.in-memory]
+            [pyregence.archetypes.station-catalogue.over-the-wire :as arch.station-catalogue.over-the-wire]
+            [pyregence.archetypes.station-list-parser.environment-canada :as arch.station-list-parser.environment-canada]
+            [pyregence.archetypes.station-list-parser.national-weather-service :as arch.station-list-parser.national-weather-service]
             [pyregence.archetypes.unit-normalizer :refer [=>UnitNormalizer]]
             [pyregence.cli                        :as cli]
             [pyregence.clock                      :as clock]
             [pyregence.datatypes.source-type      :as source-type]
+            [pyregence.datatypes.station-list     :as station-list]
             [pyregence.runtime.world              :as world]
             [pyregence.test-support.advanceable-clock :as advanceable]
             [pyregence.test-support.stand-in-weather-services :as stand-in]
@@ -32,12 +35,29 @@
   "As `pyregence.cli` publishes it for a config.edn that names none."
   10000)
 
+(defn- station-lists
+  "Every agency's station list (pyregence.datatypes.station-list), asked for
+   as `pyregence.cli` asks for it, from the stand-in at URI, e.g.
+   \"http://127.0.0.1:41234\"."
+  [^String uri]
+  [(station-list/->station-list (str uri "/collections/swob-stations/items?f=json&lang=en&limit=5000")
+                                (arch.station-list-parser.environment-canada/StationListParser)
+                                {})
+   (station-list/->station-list (str uri "/collections/swob-partner-stations/items?f=json&lang=en&limit=5000")
+                                (arch.station-list-parser.environment-canada/StationListParser)
+                                {})
+   (station-list/->station-list (str uri "/stations")
+                                (arch.station-list-parser.national-weather-service/StationListParser #{"MesoWest" "RAWS" "ASOS"}
+                                                                                                     #{"0007W"})
+                                {})])
+
 (defn -main
   "Build the advanceable clock and the stand-in weather services, install them,
    and hand the rest to the dispatch. ECCC's sources and partner networks are
    the live ones, composed as `pyregence.cli/weather-station-world` composes
-   them, reaching the stand-in ECCC; the National Weather Service's source and
-   the station catalogue stay stand-ins."
+   them, reaching the stand-in ECCC, and so is the station catalogue, reading
+   each agency's station list from it; the National Weather Service's source
+   stays a stand-in."
   [& args]
   (let [its-clock   (advanceable/advanceable-clock)
         arrangement (stand-in/shared-arrangement)
@@ -60,6 +80,6 @@
                                                                                    its-clock))
                             (source-registry/register! source-type/nws-latest-observation
                                                        (stand-in/realtime-source arrangement captured its-clock)))
-                        (arch.station-catalogue.in-memory/StationCatalogue stand-in/station-listings)
+                        (arch.station-catalogue.over-the-wire/StationCatalogue (station-lists eccc-uri) request-timeout-ms)
                         partner-networks)))))
   (cli/run args))

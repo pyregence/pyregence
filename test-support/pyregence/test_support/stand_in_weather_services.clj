@@ -18,24 +18,25 @@
             [pyregence.datatypes.observation     :as observation]
             [pyregence.datatypes.source-type     :as source-type]
             [pyregence.datatypes.station         :as station]
-            [pyregence.datatypes.station-listing :as station-listing]
             [pyregence.runtime.world             :as world])
   (:import [com.sun.net.httpserver HttpExchange HttpHandler HttpServer]
            [java.net InetSocketAddress URLDecoder]
            [java.util.concurrent Executors]))
 
-(def station-listings
-  "The stations the weather-station scenarios name, listed as ECCC and the
-   National Weather Service list them. Called once, at startup, by
-   `pyregence.test-support.acceptance-main`, to build the catalogue."
-  [(station-listing/->station-listing (station/->station agency/environment-canada "8102848")
-                                      "MECHANIC SETTLEMENT" -65.165 45.693611)
-   (station-listing/->station-listing (station/->station agency/environment-canada "BC_WMB_1029")
-                                      "FIVE MILE" -122.68889 50.91089)
-   (station-listing/->station-listing (station/->station agency/environment-canada "8205090")
-                                      "Shearwater" -63.50 44.64)
-   (station-listing/->station-listing (station/->station agency/national-weather-service "KSAC")
-                                      "Sacramento Executive Airport" -121.49 38.51)])
+(def ^:private listed-stations
+  "The stations the weather-station scenarios name, as each agency lists them:
+   ECCC's core stations in swob-stations, its partner stations in
+   swob-partner-stations, and the National Weather Service's in /stations.
+   :later are listed only once a scenario says their agency starts listing
+   them."
+  {:eccc-core    [{"msc_id" "8102848" "name" "MECHANIC SETTLEMENT" :at [-65.165 45.693611]}
+                  {"msc_id" "8205090" "name" "Shearwater" :at [-63.50 44.64]}]
+   :eccc-partner [{"msc_id" "BC_WMB_1029" "name_en" "FIVE MILE" :at [-122.68889 50.91089]}]
+   :nws          [{"stationIdentifier" "KSAC" "name" "Sacramento Executive Airport" "provider" "ASOS" :at [-121.49 38.51]}]
+   :later        {:sacramento-mather [:nws {"stationIdentifier" "KMHR"
+                                            "name"              "Sacramento Mather Airport"
+                                            "provider"          "ASOS"
+                                            :at                 [-121.2978 38.5545]}]}})
 
 ;; The acceptance suite names a provider by the word its scenarios use.
 (def ^:private providers
@@ -47,7 +48,8 @@
   {"8102848"     :mechanic-settlement
    "BC_WMB_1029" :five-mile
    "8205090"     :shearwater
-   "KSAC"        :sacramento-executive})
+   "KSAC"        :sacramento-executive
+   "KMHR"        :sacramento-mather})
 
 (defn- provider-of
   "The word scenarios use for the provider running STATION, a station
@@ -149,8 +151,8 @@
    [:stopped-updating at-ms], at-ms a long count of milliseconds since the
    epoch; keyed by a provider alone, such as :nws, it holds :down or
    [:not-answering released], RELEASED a promise; keyed by
-   [:unlisted network], such as [:unlisted :bc-wildfire-service], it holds
-   true."
+   [:unlisted network], such as [:unlisted :bc-wildfire-service], or
+   [:listed station], such as [:listed :sacramento-mather], it holds true."
   []
   (atom {}))
 
@@ -245,6 +247,43 @@
     (served (observed-at (slurp (io/resource captured-path)) captured-station-file-at at))
     not-served))
 
+(defn- listed
+  "The stations of LIST, a key of `listed-stations` such as :nws, that its
+   agency lists as ARRANGEMENT stands: those it always lists, and any a
+   scenario said it starts listing."
+  [^clojure.lang.Atom arrangement list]
+  (into (get listed-stations list)
+        (keep (fn [[word [later-list properties]]]
+                (when (and (= list later-list) (get @arrangement [:listed word]))
+                  properties)))
+        (:later listed-stations)))
+
+(defn- as-feature
+  "One listed station, as a GeoJSON feature: its agency's own properties, at
+   [longitude latitude]."
+  [{:keys [at] :as station}]
+  {"type"       "Feature"
+   "geometry"   {"type" "Point" "coordinates" at}
+   "properties" (dissoc station :at)})
+
+(defn- eccc-station-list-reply
+  "ECCC's list of the stations of LIST, :eccc-core or :eccc-partner, on one
+   page, as its OGC API sends a collection with no next link."
+  [^clojure.lang.Atom arrangement list]
+  (served (json/write-str {"type"     "FeatureCollection"
+                           "features" (map as-feature (listed arrangement list))
+                           "links"    []})))
+
+(defn- nws-station-list-reply
+  "A page of the National Weather Service's station list, at BASE-URI: every
+   station on the first, and none on the one after, as the NWS ends its list
+   with an empty page that still names a next one. PAST-THE-END is whether
+   this is that empty page."
+  [^clojure.lang.Atom arrangement ^String base-uri past-the-end]
+  (served (json/write-str {"type"       "FeatureCollection"
+                           "features"   (if past-the-end [] (map as-feature (listed arrangement :nws)))
+                           "pagination" {"next" (str base-uri "/stations?cursor=past-the-end")}})))
+
 (def ^:private realtime-items
   "ECCC's swob-realtime collection, as the swob-realtime source asks it for
    one station's latest observation: /collections/swob-realtime/items, the
@@ -292,19 +331,25 @@
    parameter names to values, as arranged in ARRANGEMENT and as CLOCK, a
    pyregence.clock/IClock, reckons the time. Each pattern must match the
    whole of PATH; a path none matches is not served, which the sources take
-   as the weather service being unavailable."
+   as the weather service being unavailable. swob-stations and
+   swob-partner-stations asked for no msc_id answer with their station
+   list."
   [^clojure.lang.Atom arrangement clock ^String path ^clojure.lang.IPersistentMap query]
   (condp re-matches path
     realtime-items
     :>> (fn [_] (realtime-reply arrangement clock (get query "msc_id-value")))
 
     core-station-items
-    :>> (fn [_] (captured-or-not-served (get-in captured-eccc [:core-station (get query "msc_id")]
-                                                (:no-station captured-eccc))))
+    :>> (fn [_] (if-let [msc-id (get query "msc_id")]
+                  (captured-or-not-served (get-in captured-eccc [:core-station msc-id]
+                                                  (:no-station captured-eccc)))
+                  (eccc-station-list-reply arrangement :eccc-core)))
 
     partner-station-items
-    :>> (fn [_] (captured-or-not-served (get-in captured-eccc [:partner-station (get query "msc_id")]
-                                                (:no-station captured-eccc))))
+    :>> (fn [_] (if-let [msc-id (get query "msc_id")]
+                  (captured-or-not-served (get-in captured-eccc [:partner-station msc-id]
+                                                  (:no-station captured-eccc)))
+                  (eccc-station-list-reply arrangement :eccc-partner)))
 
     core-station-file
     :>> (fn [[_ stem]] (station-file-reply (get-in captured-eccc [:core-file stem])
@@ -334,6 +379,22 @@
                                      failing)
       :else                      (route arrangement clock path query))))
 
+(def ^:private nws-station-list
+  "The National Weather Service's station list: /stations, its next page
+   named by a cursor query parameter."
+  #"/stations")
+
+(defn- reply
+  "What the stand-in answers for PATH with QUERY, at BASE-URI: the National
+   Weather Service's station list, failing while a scenario has taken the NWS
+   down, and otherwise what ECCC answers."
+  [^clojure.lang.Atom arrangement clock ^String base-uri ^String path ^clojure.lang.IPersistentMap query]
+  (if (re-matches nws-station-list path)
+    (if (= :down (get @arrangement :nws))
+      failing
+      (nws-station-list-reply arrangement base-uri (contains? query "cursor")))
+    (eccc-reply arrangement clock path query)))
+
 (defn- query-of
   "EXCHANGE's query parameters, a map of names to values."
   [^HttpExchange exchange]
@@ -357,7 +418,8 @@
 
 (defn serve-eccc!
   "Called once, at startup, by `pyregence.test-support.acceptance-main`:
-   serves ECCC's API and Datamart from what they answered on 2026-12-04, as
+   serves ECCC's API and Datamart from what they answered on 2026-12-04, and
+   ECCC's and the National Weather Service's station lists, as
    ARRANGEMENT says and CLOCK, a pyregence.clock/IClock, reckons the time, on
    a local port, and answers with the base URI both are
    reached at, e.g. \"http://127.0.0.1:41234\". Each request is answered on a
@@ -369,10 +431,11 @@
                                        (handle [_ exchange]
                                          (answer! exchange
                                                   (try
-                                                    (eccc-reply arrangement
-                                                                clock
-                                                                (.getPath (.getRequestURI exchange))
-                                                                (query-of exchange))
+                                                    (reply arrangement
+                                                           clock
+                                                           (str "http://127.0.0.1:" (.getPort (.getLocalAddress exchange)))
+                                                           (.getPath (.getRequestURI exchange))
+                                                           (query-of exchange))
                                                     (catch Exception _
                                                       {:status 500}))))))
                  (.setExecutor (Executors/newCachedThreadPool))
@@ -446,6 +509,14 @@
    Datamart's \"bc-forestry\")."
   [^clojure.lang.Keyword network]
   (arrange! assoc [:unlisted network] true)
+  nil)
+
+(defn starts-listing!
+  "STATION's agency lists it from now on. STATION is the keyword the scenarios
+   name it by: :sacramento-mather (the NWS's \"KMHR\"), listed by no agency
+   until then."
+  [^clojure.lang.Keyword station]
+  (arrange! assoc [:listed station] true)
   nil)
 
 (defn reset-weather-service!
