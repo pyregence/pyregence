@@ -61,10 +61,10 @@
 
 (defn- down?
   "Whether a scenario took down the provider running STATION, a station
-   (pyregence.datatypes.station), as ARRANGEMENT says. ARRANGEMENT is the atom
-   `shared-arrangement` makes."
-  [^clojure.lang.Atom arrangement station]
-  (= :down (get @arrangement (provider-of station))))
+   (pyregence.datatypes.station), as ARRANGED says. ARRANGED is what the
+   atom `shared-arrangement` makes holds, read once by the caller."
+  [^clojure.lang.IPersistentMap arranged station]
+  (= :down (get arranged (provider-of station))))
 
 (defn- not-answering?
   "Whether ARRANGED, what a scenario arranged for a provider, says it takes
@@ -80,12 +80,12 @@
   (deref (second arranged)))
 
 (defn- arranged-for
-  "What a scenario arranged, in ARRANGEMENT, for STATION's realtime
+  "What a scenario arranged, in ARRANGED, for STATION's realtime
    observation, if anything. STATION is a station
-   (pyregence.datatypes.station). ARRANGEMENT is the atom `shared-arrangement`
-   makes."
-  [^clojure.lang.Atom arrangement station]
-  (get @arrangement [(provider-of station) (scenario-stations (station/id station))]))
+   (pyregence.datatypes.station). ARRANGED is what the atom
+   `shared-arrangement` makes holds, read once by the caller."
+  [^clojure.lang.IPersistentMap arranged station]
+  (get arranged [(provider-of station) (scenario-stations (station/id station))]))
 
 (def ^:private captured-replies
   "What each agency's realtime service answered for one of its stations on
@@ -121,29 +121,30 @@
   "What the realtime service reports for STATION: nothing while its provider is
    down or a scenario says it has none, the observation it stopped at if a
    scenario says it stopped updating, and otherwise one observed now. STATION
-   is a station (pyregence.datatypes.station). ARRANGEMENT is the atom
-   `shared-arrangement` makes. CAPTURED is what `captured-readings` answers.
+   is a station (pyregence.datatypes.station). ARRANGED is what the atom
+   `shared-arrangement` makes holds, read once by the caller. CAPTURED is what `captured-readings` answers.
    CLOCK, a pyregence.clock/IClock, says when now is."
-  [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured clock station]
-  (let [arranged     (arranged-for arrangement station)
-        for-provider (get @arrangement (provider-of station))]
+  [^clojure.lang.IPersistentMap arranged ^clojure.lang.IPersistentMap captured clock station]
+  (let [for-station  (arranged-for arranged station)
+        for-provider (get arranged (provider-of station))]
     (cond
       (not-answering? for-provider)     (do (wait-for-release! for-provider)
                                             observation/unavailable)
-      (down? arrangement station)       observation/unavailable
-      (= :no-observation arranged)      observation/unavailable
-      (and (vector? arranged)
+      (down? arranged station)          observation/unavailable
+      (= :no-observation for-station)   observation/unavailable
+      (and (vector? for-station)
            (= :stopped-updating
-              (first arranged)))        (observation-at captured station (second arranged))
+              (first for-station)))     (observation-at captured station (second for-station))
       :else                             (observation-at captured station (clock/now-ms clock)))))
 
 ;; ARRANGEMENT is what scenarios arranged, shared by this stand-in and the
-;; stand-in ECCC, as `shared-arrangement` describes. CAPTURED is each agency's
-;; captured readings. CLOCK, a pyregence.clock/IClock, says when now is.
+;; stand-in ECCC, as `shared-arrangement` describes, read once for each
+;; observation asked for. CAPTURED is each agency's captured readings. CLOCK,
+;; a pyregence.clock/IClock, says when now is.
 (defrecord StandInRealtimeSource [^clojure.lang.Atom arrangement ^clojure.lang.IPersistentMap captured clock]
   source/ISource
   (retrieve! [_ station]
-    (realtime-observation arrangement captured clock station)))
+    (realtime-observation @arrangement captured clock station)))
 
 (defn shared-arrangement
   "Called once, at startup, by `pyregence.test-support.acceptance-main`, and
@@ -225,23 +226,23 @@
    station has no realtime observation, the observation it stopped at when it
    stopped updating, and otherwise one observed now, as CLOCK, a
    pyregence.clock/IClock, reckons it."
-  [^clojure.lang.Atom arrangement clock ^String msc-id]
+  [^clojure.lang.IPersistentMap arranged clock ^String msc-id]
   (let [station  (station/->station agency/environment-canada msc-id)
-        arranged (arranged-for arrangement station)
+        for-station (arranged-for arranged station)
         captured (slurp (io/resource (get captured-replies agency/environment-canada)))]
     (cond
-      (= :no-observation arranged)        (served (json/write-str {"type" "FeatureCollection" "features" []}))
-      (and (vector? arranged)
+      (= :no-observation for-station)     (served (json/write-str {"type" "FeatureCollection" "features" []}))
+      (and (vector? for-station)
            (= :stopped-updating
-              (first arranged)))          (served (observed-at captured captured-realtime-at (moment/->moment (second arranged))))
+              (first for-station)))       (served (observed-at captured captured-realtime-at (moment/->moment (second for-station))))
       :else                               (served (observed-at captured captured-realtime-at (moment/->moment (clock/now-ms clock)))))))
 
 (defn- partners-listing-reply
   "The Datamart's listing of the partner networks that filed today, without
    any a scenario says has not filed today."
-  [^clojure.lang.Atom arrangement]
+  [^clojure.lang.IPersistentMap arranged]
   (let [not-filed (->> scenario-networks
-                       (keep (fn [[network word]] (when (get @arrangement [:not-filed-today word]) network)))
+                       (keep (fn [[network word]] (when (get arranged [:not-filed-today word]) network)))
                        (into #{}))]
     (served (->> (str/split-lines (slurp (io/resource (:partners captured-eccc))))
                  (remove (fn [line] (some (fn [network] (str/includes? line (str "href=\"" network "/\""))) not-filed)))
@@ -250,8 +251,8 @@
 (defn- network-listing-reply
   "The Datamart's listing of the stations NETWORK filed today, or failing
    when a scenario says it cannot be listed."
-  [^clojure.lang.Atom arrangement ^String network]
-  (if (get @arrangement [:unlisted (scenario-networks network)])
+  [^clojure.lang.IPersistentMap arranged ^String network]
+  (if (get arranged [:unlisted (scenario-networks network)])
     failing
     (captured-or-not-served (get-in captured-eccc [:network network]))))
 
@@ -265,12 +266,12 @@
 
 (defn- listed
   "The stations of STATION-LIST, a key of `listed-stations` such as :nws,
-   that its agency lists as ARRANGEMENT stands: those it always lists, and
+   that its agency lists as ARRANGED stands: those it always lists, and
    any a scenario said it starts listing."
-  [^clojure.lang.Atom arrangement station-list]
+  [^clojure.lang.IPersistentMap arranged station-list]
   (into (get listed-stations station-list)
         (keep (fn [[word [later-list properties]]]
-                (when (and (= station-list later-list) (get @arrangement [:listed word]))
+                (when (and (= station-list later-list) (get arranged [:listed word]))
                   properties)))
         (:later listed-stations)))
 
@@ -290,26 +291,26 @@
 
 (defn- garbles-its-station-list?
   "Whether a scenario said PROVIDER, :eccc or :nws, garbles its station list,
-   as ARRANGEMENT says."
-  [^clojure.lang.Atom arrangement ^clojure.lang.Keyword provider]
-  (get @arrangement [:garbled provider]))
+   as ARRANGED says."
+  [^clojure.lang.IPersistentMap arranged ^clojure.lang.Keyword provider]
+  (get arranged [:garbled provider]))
 
 (defn- lists-no-stations?
   "Whether a scenario said PROVIDER, :eccc or :nws, answers its station list
-   with no stations at all, as ARRANGEMENT says."
-  [^clojure.lang.Atom arrangement ^clojure.lang.Keyword provider]
-  (get @arrangement [:no-stations provider]))
+   with no stations at all, as ARRANGED says."
+  [^clojure.lang.IPersistentMap arranged ^clojure.lang.Keyword provider]
+  (get arranged [:no-stations provider]))
 
 (defn- eccc-station-list-reply
   "ECCC's list of the stations of STATION-LIST, :eccc-core or :eccc-partner,
    on one page, as its OGC API sends a collection with no next link, or
    garbled, or listing none, when a scenario says so."
-  [^clojure.lang.Atom arrangement station-list]
+  [^clojure.lang.IPersistentMap arranged station-list]
   (cond
-    (garbles-its-station-list? arrangement :eccc) garbled
-    (lists-no-stations? arrangement :eccc)        (served (json/write-str {"type" "FeatureCollection" "features" [] "links" []}))
+    (garbles-its-station-list? arranged :eccc) garbled
+    (lists-no-stations? arranged :eccc)        (served (json/write-str {"type" "FeatureCollection" "features" [] "links" []}))
     :else                                         (served (json/write-str {"type"     "FeatureCollection"
-                                                                           "features" (map as-feature (listed arrangement station-list))
+                                                                           "features" (map as-feature (listed arranged station-list))
                                                                            "links"    []}))))
 
 (defn- nws-station-list-reply
@@ -318,13 +319,13 @@
    with an empty page that still names a next one. PAST-THE-END is whether
    this is that empty page. Garbled, or with no stations on the first page
    either, when a scenario says so."
-  [^clojure.lang.Atom arrangement ^String base-uri past-the-end]
-  (if (garbles-its-station-list? arrangement :nws)
+  [^clojure.lang.IPersistentMap arranged ^String base-uri past-the-end]
+  (if (garbles-its-station-list? arranged :nws)
     garbled
     (served (json/write-str {"type"       "FeatureCollection"
-                             "features"   (if (or past-the-end (lists-no-stations? arrangement :nws))
+                             "features"   (if (or past-the-end (lists-no-stations? arranged :nws))
                                             []
-                                            (map as-feature (listed arrangement :nws)))
+                                            (map as-feature (listed arranged :nws)))
                              "pagination" {"next" (str base-uri "/stations?cursor=past-the-end")}}))))
 
 (def ^:private realtime-items
@@ -371,38 +372,38 @@
 
 (defn- route
   "What ECCC's API or Datamart answers for PATH with QUERY, a map of query
-   parameter names to values, as arranged in ARRANGEMENT and as CLOCK, a
+   parameter names to values, as arranged in ARRANGED and as CLOCK, a
    pyregence.clock/IClock, reckons the time. Each pattern must match the
    whole of PATH; a path none matches is not served, which the sources take
    as the weather service being unavailable. swob-stations and
    swob-partner-stations asked for no msc_id answer with their station
    list."
-  [^clojure.lang.Atom arrangement clock ^String path ^clojure.lang.IPersistentMap query]
+  [^clojure.lang.IPersistentMap arranged clock ^String path ^clojure.lang.IPersistentMap query]
   (condp re-matches path
     realtime-items
-    :>> (fn [_] (realtime-reply arrangement clock (get query "msc_id-value")))
+    :>> (fn [_] (realtime-reply arranged clock (get query "msc_id-value")))
 
     core-station-items
     :>> (fn [_] (if-let [msc-id (get query "msc_id")]
                   (captured-or-not-served (get-in captured-eccc [:core-station msc-id]
                                                   (:no-station captured-eccc)))
-                  (eccc-station-list-reply arrangement :eccc-core)))
+                  (eccc-station-list-reply arranged :eccc-core)))
 
     partner-station-items
     :>> (fn [_] (if-let [msc-id (get query "msc_id")]
                   (captured-or-not-served (get-in captured-eccc [:partner-station msc-id]
                                                   (:no-station captured-eccc)))
-                  (eccc-station-list-reply arrangement :eccc-partner)))
+                  (eccc-station-list-reply arranged :eccc-partner)))
 
     core-station-file
     :>> (fn [[_ stem]] (station-file-reply (get-in captured-eccc [:core-file stem])
                                            (-> (clock/now-ms clock) moment/->moment moment/start-of-hour)))
 
     partners-listing
-    :>> (fn [_] (partners-listing-reply arrangement))
+    :>> (fn [_] (partners-listing-reply arranged))
 
     network-listing
-    :>> (fn [[_ network]] (network-listing-reply arrangement network))
+    :>> (fn [[_ network]] (network-listing-reply arranged network))
 
     partner-station-file
     :>> (fn [[_ stamp stem]] (station-file-reply (get-in captured-eccc [:partner-file stem])
@@ -414,13 +415,13 @@
   "What ECCC answers for PATH with QUERY: failing while a scenario has taken it
    down, nothing until released while it stops answering, and otherwise as
    `route` says."
-  [^clojure.lang.Atom arrangement clock ^String path ^clojure.lang.IPersistentMap query]
-  (let [for-eccc (get @arrangement :eccc)]
+  [^clojure.lang.IPersistentMap arranged clock ^String path ^clojure.lang.IPersistentMap query]
+  (let [for-eccc (get arranged :eccc)]
     (cond
       (= :down for-eccc)         failing
       (not-answering? for-eccc)  (do (wait-for-release! for-eccc)
                                      failing)
-      :else                      (route arrangement clock path query))))
+      :else                      (route arranged clock path query))))
 
 (def ^:private nws-station-list
   "The National Weather Service's station list: /stations, its next page
@@ -431,12 +432,12 @@
   "What the stand-in answers for PATH with QUERY, at BASE-URI: the National
    Weather Service's station list, failing while a scenario has taken the NWS
    down, and otherwise what ECCC answers."
-  [^clojure.lang.Atom arrangement clock ^String base-uri ^String path ^clojure.lang.IPersistentMap query]
+  [^clojure.lang.IPersistentMap arranged clock ^String base-uri ^String path ^clojure.lang.IPersistentMap query]
   (if (re-matches nws-station-list path)
-    (if (= :down (get @arrangement :nws))
+    (if (= :down (get arranged :nws))
       failing
-      (nws-station-list-reply arrangement base-uri (contains? query "cursor")))
-    (eccc-reply arrangement clock path query)))
+      (nws-station-list-reply arranged base-uri (contains? query "cursor")))
+    (eccc-reply arranged clock path query)))
 
 (defn- query-of
   "EXCHANGE's query parameters, a map of names to values."
@@ -463,7 +464,8 @@
   "Called once, at startup, by `pyregence.test-support.acceptance-main`:
    serves ECCC's API and Datamart from what they answered on 2026-12-04, and
    ECCC's and the National Weather Service's station lists, as
-   ARRANGEMENT says and CLOCK, a pyregence.clock/IClock, reckons the time, on
+   ARRANGEMENT, read once for each request, says and CLOCK, a
+   pyregence.clock/IClock, reckons the time, on
    a local port, and answers with the base URI both are
    reached at, e.g. \"http://127.0.0.1:41234\". Each request is answered on a
    thread of its own, so one that is never answered holds up no other."
@@ -474,7 +476,7 @@
                                        (handle [_ exchange]
                                          (answer! exchange
                                                   (try
-                                                    (reply arrangement
+                                                    (reply @arrangement
                                                            clock
                                                            (str "http://127.0.0.1:" (.getPort (.getLocalAddress exchange)))
                                                            (.getPath (.getRequestURI exchange))

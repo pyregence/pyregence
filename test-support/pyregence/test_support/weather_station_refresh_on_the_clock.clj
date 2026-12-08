@@ -24,8 +24,7 @@
   [station-catalogue partner-networks clock ^clojure.lang.Atom schedule]
   (locking schedule
     (let [now (moment/->moment (clock/now-ms clock))]
-      (swap! schedule refresh-schedule/set-back-to now)
-      (when (refresh-schedule/due? @schedule now)
+      (when (refresh-schedule/due? (swap! schedule refresh-schedule/set-back-to now) now)
         (try
           (station-catalogue/refresh-stations! station-catalogue)
           (partner-networks/refresh-networks! partner-networks)
