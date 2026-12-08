@@ -81,3 +81,19 @@
              (json/write-str
               {"features"   []
                "pagination" {"next" "https://api.weather.gov/stations?cursor=9"}})))))
+
+(deftest a-page-of-the-national-weather-services-stations-is-a-station-list
+  (is (station-list-parser/station-list?
+       (arch.station-list-parser/=>StationListParser)
+       (json/write-str
+        {"features"   [{"id"         "https://api.weather.gov/stations/KSAC"
+                        "geometry"   {"type" "Point" "coordinates" [-121.49 38.51]}
+                        "properties" {"stationIdentifier" "KSAC"
+                                      "name"              "Sacramento Executive Airport"
+                                      "provider"          "ASOS"}}]
+         "pagination" {"next" "https://api.weather.gov/stations?cursor=2"}}))))
+
+(deftest an-error-page-served-in-place-of-the-national-weather-services-stations-is-not-a-station-list
+  (is (not (station-list-parser/station-list?
+            (arch.station-list-parser/=>StationListParser)
+            "<html><body><h1>Service temporarily unavailable</h1></body></html>"))))

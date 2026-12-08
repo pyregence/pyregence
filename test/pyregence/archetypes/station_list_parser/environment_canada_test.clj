@@ -72,3 +72,18 @@
                                        "province_territory" "NS"}}]
             "links"    [{"rel"  "next"
                          "href" "https://api.weather.gc.ca/collections/swob-partner-stations/items?offset=2&lang=en&limit=2"}]})))))
+
+(deftest a-page-of-ecccs-stations-is-a-station-list
+  (is (station-list-parser/station-list?
+       (arch.station-list-parser/=>StationListParser)
+       (json/write-str
+        {"type"     "FeatureCollection"
+         "features" [{"type"       "Feature"
+                      "geometry"   {"type" "Point" "coordinates" [-63.5 44.64 4.0]}
+                      "properties" {"msc_id" "8205090" "name" "Shearwater"}}]
+         "links"    []}))))
+
+(deftest an-error-page-served-in-place-of-ecccs-stations-is-not-a-station-list
+  (is (not (station-list-parser/station-list?
+            (arch.station-list-parser/=>StationListParser)
+            "<html><body><h1>Service temporarily unavailable</h1></body></html>"))))
