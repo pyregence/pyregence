@@ -155,7 +155,8 @@
    epoch; keyed by a provider alone, such as :nws, it holds :down or
    [:not-answering released], RELEASED a promise; keyed by
    [:unlisted network] or [:not-filed-today network], such as
-   [:unlisted :bc-wildfire-service], or
+   [:unlisted :bc-wildfire-service], or [:station-not-filed-today station],
+   such as [:station-not-filed-today :five-mile], or
    [:listed station], such as [:listed :sacramento-mather], or
    [:garbled provider] or [:no-stations provider], such as [:garbled :nws],
    it holds true."
@@ -248,13 +249,26 @@
                  (remove (fn [line] (some (fn [network] (str/includes? line (str "href=\"" network "/\""))) not-filed)))
                  (str/join "\n")))))
 
+(def ^:private station-directories
+  "The Datamart's directory for each station a scenario names, under its
+   partner network's day directory."
+  {:five-mile "1029"})
+
 (defn- network-listing-reply
-  "The Datamart's listing of the stations NETWORK filed today, or failing
-   when a scenario says it cannot be listed."
+  "The Datamart's listing of the stations NETWORK filed today, without any a
+   scenario says has not filed today, or failing when a scenario says it
+   cannot be listed."
   [^clojure.lang.IPersistentMap arranged ^String network]
-  (if (get arranged [:unlisted (scenario-networks network)])
-    failing
-    (captured-or-not-served (get-in captured-eccc [:network network]))))
+  (let [not-filed (->> station-directories
+                       (keep (fn [[word directory]] (when (get arranged [:station-not-filed-today word]) directory)))
+                       (into #{}))
+        captured  (get-in captured-eccc [:network network])]
+    (cond
+      (get arranged [:unlisted (scenario-networks network)]) failing
+      (nil? captured)                                            not-served
+      :else                                                      (served (->> (str/split-lines (slurp (io/resource captured)))
+                                                                              (remove (fn [line] (some (fn [directory] (str/includes? line (str "href=\"" directory "/\""))) not-filed)))
+                                                                              (str/join "\n"))))))
 
 (defn- station-file-reply
   "The station file CAPTURED-PATH holds, observed at AT, a moment
@@ -562,6 +576,15 @@
    for the National Weather Service."
   [^clojure.lang.Keyword provider]
   (arrange! assoc [:garbled provider] true)
+  nil)
+
+(defn has-not-filed-for-today!
+  "STATION's partner network's listing of the stations it filed today does
+   not name STATION yet, as early in the UTC day. STATION is the keyword the
+   scenarios name it by: :five-mile (the Datamart's \"1029\", filed by
+   bc-forestry)."
+  [^clojure.lang.Keyword station]
+  (arrange! assoc [:station-not-filed-today station] true)
   nil)
 
 (defn has-not-filed-today!
