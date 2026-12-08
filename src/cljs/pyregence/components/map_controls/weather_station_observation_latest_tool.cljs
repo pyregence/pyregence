@@ -92,10 +92,10 @@
      [:li "Station name: " name]]]])
 
 (defn- service-unavailable
-  "The panel for the station NAME and ID identify, as
+  "The panel for the station `name` and `id` identify, as
    `observations/weather-station->cmpt-info` gives them, when its weather
-   service is unavailable. ID is the agency's id for the station, such as
-   \"8102848\" or \"KSAC\"; NAME is its name with each word capitalized, such
+   service is unavailable. `id` is the agency's id for the station, such as
+   \"8102848\" or \"KSAC\"; `name` is its name with each word capitalized, such
    as \"Mechanic Settlement\"."
   [{:keys [name id]}]
   [:div {:data-observation-status "service-unavailable"}

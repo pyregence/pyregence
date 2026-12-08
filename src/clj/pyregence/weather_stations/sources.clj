@@ -22,9 +22,9 @@
   "(pyrecast.org, support@sig-gis.com)")
 
 (defn fetch!
-  "The body URL serves, or nil when it cannot be reached or does not answer
+  "The body `url` serves, or nil when it cannot be reached or does not answer
    200. The connection and the answer are each waited on for no longer than
-   TIMEOUT-MS."
+   `timeout-ms`."
   ([timeout-ms url]
    (fetch! timeout-ms url {} {}))
   ([timeout-ms url query-params headers]
@@ -45,7 +45,7 @@
 ;; without the descending sort `limit 1` returns the station's oldest
 ;; observation. https://eccc-msc.github.io/open-data/msc-geomet/ogc_api_en/
 (defn swob-realtime
-  "STATION's latest observation in ECCC's swob-realtime collection."
+  "`station`'s latest observation in ECCC's swob-realtime collection."
   [{:keys [eccc-api-uri request-timeout-ms]} station]
   (some-> (fetch! request-timeout-ms
                   (str eccc-api-uri "/collections/swob-realtime/items")
@@ -54,14 +54,14 @@
           readings/swob-realtime))
 
 (defn nws-latest
-  "STATION's latest observation from the NWS."
+  "`station`'s latest observation from the NWS."
   [{:keys [nws-api-uri request-timeout-ms]} station]
   (some-> (fetch! request-timeout-ms (str nws-api-uri "/stations/" (:id station) "/observations/latest"))
           readings/nws-latest))
 
 (defn- listed-station
-  "What ECCC's COLLECTION, \"swob-stations\" or \"swob-partner-stations\",
-   says of STATION, with ECCC's string keys, or nil when it does not list it."
+  "What ECCC's `collection`, \"swob-stations\" or \"swob-partner-stations\",
+   says of `station`, with ECCC's string keys, or nil when it does not list it."
   [{:keys [eccc-api-uri request-timeout-ms]} collection station]
   (some-> (fetch! request-timeout-ms
                   (str eccc-api-uri "/collections/" collection "/items")
@@ -97,9 +97,9 @@
 ;; A station's file is found by name, never by listing a directory: the MSC
 ;; usage policy asks that listings not be used to look for new data.
 (defn- station-file-urls
-  "Where STATION's latest SWOB-ML file may be, in the order to try them: a
+  "Where `station`'s latest SWOB-ML file may be, in the order to try them: a
    core station's one file in latest/, or a partner station's files for the
-   last hours in each network PARTNER-NETWORKS, as
+   last hours in each network `partner-networks`, as
    `pyregence.weather-stations.partner-networks` learns them, knows it under."
   [{:keys [eccc-datamart-uri] :as services} partner-networks station now]
   (if-let [core-station (listed-station services "swob-stations" station)]
@@ -112,8 +112,8 @@
         (partner-file-url eccc-datamart-uri partner-station network hour)))))
 
 (defn swob-ml
-  "STATION's latest observation in its SWOB-ML station file on the Datamart,
-   as of NOW, a moment."
+  "`station`'s latest observation in its SWOB-ML station file on the Datamart,
+   as of `now`, a moment."
   [{:keys [request-timeout-ms] :as services} partner-networks station now]
   (some->> (station-file-urls services partner-networks station now)
            (some (fn [url] (fetch! request-timeout-ms url)))
@@ -126,7 +126,7 @@
   (* 2 60 60 1000))
 
 (defn latest-observation
-  "STATION's latest observation as of NOW, a moment, or nil when none of its
+  "`station`'s latest observation as of `now`, a moment, or nil when none of its
    sources has one."
   [services partner-networks station now]
   (case (:agency station)

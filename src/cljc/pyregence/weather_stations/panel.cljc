@@ -28,7 +28,7 @@
         readings))
 
 (defn as-shown
-  "The observation PyreCast SENT for the station with the map's PROPERTIES, as
+  "The observation PyreCast SENT for the station with the map's `properties`, as
    the panel shows it."
   [properties {:keys [observed-at readings]}]
   {:station      (assoc (observations/weather-station->cmpt-info properties)

@@ -31,22 +31,22 @@
    "KSAC"        :sacramento-executive})
 
 (defn- not-answering?
-  "Whether ARRANGED, what a scenario arranged for a provider, says it takes
+  "Whether `arranged`, what a scenario arranged for a provider, says it takes
    each request and never answers: [:not-answering released], RELEASED a
    promise `reset-weather-service!` delivers."
   [arranged]
   (and (vector? arranged) (= :not-answering (first arranged))))
 
 (defn- wait-for-release!
-  "Blocks until `reset-weather-service!` releases ARRANGED, a provider's
+  "Blocks until `reset-weather-service!` releases `arranged`, a provider's
    [:not-answering released]."
   [arranged]
   (deref (second arranged)))
 
 (defn- arranged-for
-  "What a scenario arranged, in ARRANGEMENT, for STATION's realtime
-   observation, if anything. STATION is {:agency :eccc :id \"8102848\"}.
-   ARRANGEMENT is the atom `shared-arrangement` makes."
+  "What a scenario arranged, in `arrangement`, for `station`'s realtime
+   observation, if anything. `station` is {:agency :eccc :id \"8102848\"}.
+   `arrangement` is the atom `shared-arrangement` makes."
   [^clojure.lang.Atom arrangement station]
   (get @arrangement [(:agency station) (scenario-stations (:id station))]))
 
@@ -96,7 +96,7 @@
   {"bc-forestry" :bc-wildfire-service})
 
 (defn- observed-at
-  "TEXT, a capture that names its observation time as WAS, naming AT, a
+  "`text`, a capture that names its observation time as `was`, naming `at`, a
    moment (pyregence.datatypes.moment), instead."
   [^String text ^String was at]
   (str/replace text was (moment/iso-8601 at)))
@@ -114,7 +114,7 @@
 (def ^:private failing {:status 503})
 
 (defn- captured-or-not-served
-  "What CAPTURED-PATH, a capture's resource path or nil, holds, or not served
+  "What `captured-path`, a capture's resource path or nil, holds, or not served
    when there is none."
   [captured-path]
   (if captured-path
@@ -122,8 +122,8 @@
     not-served))
 
 (defn- station-list-reply
-  "The scenarios' stations WANTED keeps, as one page of a GeoJSON station
-   list, each named under NAME-KEY in its properties, with PROPERTIES added."
+  "The scenarios' stations `wanted` keeps, as one page of a GeoJSON station
+   list, each named under `name-key` in its properties, with `properties` added."
   [wanted id-key name-key properties]
   (served (json/write-str
            {"features" (for [{:keys [id name longitude latitude] :as listing} scenario-listings
@@ -132,9 +132,9 @@
                           "properties" (merge {id-key id name-key name} properties)})})))
 
 (defn- realtime-reply
-  "What swob-realtime answers for MSC-ID: no feature when a scenario says the
+  "What swob-realtime answers for `msc-id`: no feature when a scenario says the
    station has no realtime observation, the observation it stopped at when it
-   stopped updating, and otherwise one observed now, as CLOCK, a
+   stopped updating, and otherwise one observed now, as `clock`, a
    pyregence.clock/IClock, reckons it."
   [^clojure.lang.Atom arrangement clock ^String msc-id]
   (let [station  {:agency :eccc :id msc-id}
@@ -150,9 +150,9 @@
 (def ^:private captured-nws-at "2026-11-30T20:34:00+00:00")
 
 (defn- nws-reply
-  "What the NWS answers for STATION-ID's latest observation: not served when a
+  "What the NWS answers for `station-id`'s latest observation: not served when a
    scenario says the station has none, the observation it stopped at when it
-   stopped updating, and otherwise one observed now, as CLOCK, a
+   stopped updating, and otherwise one observed now, as `clock`, a
    pyregence.clock/IClock, reckons it."
   [^clojure.lang.Atom arrangement clock ^String station-id]
   (let [arranged (arranged-for arrangement {:agency :nws :id station-id})
@@ -165,7 +165,7 @@
       :else                               (served (observed-at captured captured-nws-at (moment/->moment (clock/now-ms clock)))))))
 
 (defn- network-listing-reply
-  "The Datamart's listing of the stations NETWORK filed today, or failing
+  "The Datamart's listing of the stations `network` filed today, or failing
    when a scenario says it cannot be listed."
   [^clojure.lang.Atom arrangement ^String network]
   (if (get @arrangement [:unlisted (scenario-networks network)])
@@ -173,7 +173,7 @@
     (captured-or-not-served (get-in captured-eccc [:network network]))))
 
 (defn- station-file-reply
-  "The station file CAPTURED-PATH holds, observed at AT, a moment
+  "The station file `captured-path` holds, observed at `at`, a moment
    (pyregence.datatypes.moment)."
   [captured-path at]
   (if captured-path
@@ -233,10 +233,10 @@
   #"/\d{8}/WXO-DD/observations/swob-ml/partners/[^/]+/\d{8}/[^/]+/(\d{4}-\d{2}-\d{2}-\d{4})-(.+)-swob\.xml")
 
 (defn- route
-  "What ECCC's API or Datamart answers for PATH with QUERY, a map of query
-   parameter names to values, as arranged in ARRANGEMENT and as CLOCK, a
+  "What ECCC's API or Datamart answers for `path` with `query`, a map of query
+   parameter names to values, as arranged in `arrangement` and as `clock`, a
    pyregence.clock/IClock, reckons the time. Each pattern must match the
-   whole of PATH; a path none matches is not served, which the sources take
+   whole of `path`; a path none matches is not served, which the sources take
    as the weather service being unavailable."
   [^clojure.lang.Atom arrangement clock ^String path ^clojure.lang.IPersistentMap query]
   (condp re-matches path
@@ -276,7 +276,7 @@
     not-served))
 
 (defn- reply
-  "What the agency serving PATH answers for it with QUERY: failing while a
+  "What the agency serving `path` answers for it with `query`: failing while a
    scenario has taken it down, nothing until released while it stops
    answering, and otherwise as `route` says."
   [^clojure.lang.Atom arrangement clock ^String path ^clojure.lang.IPersistentMap query]
@@ -288,7 +288,7 @@
       :else                         (route arrangement clock path query))))
 
 (defn- query-of
-  "EXCHANGE's query parameters, a map of names to values."
+  "`exchange`'s query parameters, a map of names to values."
   [^HttpExchange exchange]
   (->> (str/split (or (.getRawQuery (.getRequestURI exchange)) "") #"&")
        (keep (fn [pair]
@@ -298,7 +298,7 @@
        (into {})))
 
 (defn- answer!
-  "Sends REPLY, a map of :status and, when served, :body, down EXCHANGE."
+  "Sends REPLY, a map of :status and, when served, :body, down `exchange`."
   [^HttpExchange exchange {:keys [status ^String body]}]
   (if body
     (let [body-bytes (.getBytes body "UTF-8")]
@@ -314,7 +314,7 @@
 (defn serve!
   "Called once, at startup, by `pyregence.test-support.acceptance-main`:
    serves ECCC's API and Datamart, and the NWS's latest observations, from what
-   they answered, as ARRANGEMENT says and CLOCK, a pyregence.clock/IClock, reckons the time, on
+   they answered, as `arrangement` says and `clock`, a pyregence.clock/IClock, reckons the time, on
    a local port, and answers with the base URI all three are
    reached at, e.g. \"http://127.0.0.1:41234\". Each request is answered on a
    thread of its own, so one that is never answered holds up no other."
@@ -349,9 +349,9 @@
     (throw (ex-info "This process was not launched with stand-in weather services" {}))))
 
 (defn has-no-realtime-observation-for!
-  "PROVIDER's realtime service answers with no observation for STATION.
-   PROVIDER is the keyword the scenarios name it by: :eccc for ECCC, :nws for
-   the National Weather Service. STATION is the keyword the scenarios name it
+  "`provider`'s realtime service answers with no observation for `station`.
+   `provider` is the keyword the scenarios name it by: :eccc for ECCC, :nws for
+   the National Weather Service. `station` is the keyword the scenarios name it
    by: :mechanic-settlement (ECCC's \"8102848\"), :five-mile (\"BC_WMB_1029\"),
    :shearwater (\"8205090\") or :sacramento-executive (the NWS's \"KSAC\")."
   [^clojure.lang.Keyword provider ^clojure.lang.Keyword station]
@@ -359,9 +359,9 @@
   nil)
 
 (defn stopped-updating-the-realtime-observation-for!
-  "PROVIDER's realtime service keeps answering for STATION with the observation
-   made at AT-MS, epoch ms. PROVIDER is the keyword the scenarios name it by:
-   :eccc for ECCC, :nws for the National Weather Service. STATION is the
+  "`provider`'s realtime service keeps answering for `station` with the observation
+   made at `at-ms`, epoch ms. `provider` is the keyword the scenarios name it by:
+   :eccc for ECCC, :nws for the National Weather Service. `station` is the
    keyword the scenarios name it by: :mechanic-settlement (ECCC's \"8102848\"),
    :five-mile (\"BC_WMB_1029\"), :shearwater (\"8205090\") or
    :sacramento-executive (the NWS's \"KSAC\")."
@@ -370,7 +370,7 @@
   nil)
 
 (defn is-down!
-  "Every service PROVIDER publishes through fails, for every station. PROVIDER
+  "Every service `provider` publishes through fails, for every station. `provider`
    is the keyword the scenarios name it by: :eccc for ECCC, :nws for the
    National Weather Service."
   [^clojure.lang.Keyword provider]
@@ -378,8 +378,8 @@
   nil)
 
 (defn stops-answering!
-  "Every service PROVIDER publishes through takes each request and never
-   answers it, for every station, until `reset-weather-service!`. PROVIDER is
+  "Every service `provider` publishes through takes each request and never
+   answers it, for every station, until `reset-weather-service!`. `provider` is
    the keyword the scenarios name it by: :eccc for ECCC, :nws for the National
    Weather Service."
   [^clojure.lang.Keyword provider]
@@ -387,7 +387,7 @@
   nil)
 
 (defn cannot-list-the-stations-of!
-  "The Datamart's listing of the stations NETWORK filed today fails. NETWORK
+  "The Datamart's listing of the stations `network` filed today fails. `network`
    is the keyword the scenarios name it by: :bc-wildfire-service (the
    Datamart's \"bc-forestry\")."
   [^clojure.lang.Keyword network]

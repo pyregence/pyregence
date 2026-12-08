@@ -65,7 +65,7 @@
           stations)))))
 
 (defn refresh!
-  "Read every station list at SERVICES again into CATALOGUE."
+  "Read every station list at `services` again into `catalogue`."
   [catalogue {:keys [request-timeout-ms] :as services}]
   (let [listed (into {}
                      (keep (fn [{:keys [first-page] :as station-list}]
@@ -75,6 +75,6 @@
     (swap! catalogue merge listed)))
 
 (defn stations
-  "Every station in CATALOGUE."
+  "Every station in `catalogue`."
   [catalogue]
   (mapcat val @catalogue))

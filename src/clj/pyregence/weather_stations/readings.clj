@@ -85,7 +85,7 @@
 
 (defn- swob-readings
   "One reading per entry of `reading->swob-elements`, from the first of its
-   elements that ELEMENT-READING gives a reading for."
+   elements that `element-reading` gives a reading for."
   [element-reading]
   (into {}
         (keep (fn [[reading-name element-names]]

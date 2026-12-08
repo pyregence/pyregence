@@ -12,7 +12,7 @@
             [pyregence.weather-stations.sources :as sources]))
 
 (defn- directories-in
-  "The directories an HTML index LISTING links, e.g.
+  "The directories an HTML index `listing` links, e.g.
    <a href=\"bc-forestry/\">bc-forestry/</a>."
   [^String listing]
   (->> (re-seq #"href=\"([^\"/]+)/\"" listing)
@@ -21,7 +21,7 @@
 
 (defn refresh!
   "Learn again, from the Datamart at SERVICES, which networks filed which
-   station directories on NOW's UTC day. A network whose listing cannot be
+   station directories on `now`'s UTC day. A network whose listing cannot be
    read keeps the directories last learned for it; when the list of networks
    cannot be read, nothing changes."
   [partner-networks {:keys [eccc-datamart-uri request-timeout-ms]} now]

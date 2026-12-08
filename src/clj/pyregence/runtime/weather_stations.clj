@@ -20,7 +20,7 @@
   (atom {}))
 
 (defn use-weather-services!
-  "Reach the agencies at SERVICES, as `pyregence.weather-stations.sources`
+  "Reach the agencies at `services`, as `pyregence.weather-stations.sources`
    names them. Called by a composition root before anything serves a
    request."
   [services]
@@ -53,7 +53,7 @@
                   :latitude  latitude}}))
 
 (defn stations-on-the-map
-  "Every station in CATALOGUE, as one GeoJSON feature collection."
+  "Every station in `catalogue`, as one GeoJSON feature collection."
   [catalogue]
   {:type     "FeatureCollection"
    :features (map as-feature (catalogue/stations catalogue))})
@@ -72,7 +72,7 @@
     {:agency :nws :id stationIdentifier}))
 
 (defn deadline-passed?
-  "Whether, at NOW, an observation asked for at ASKED has missed its
+  "Whether, at `now`, an observation asked for at `asked` has missed its
    deadline. Both are moments."
   [asked now ^long deadline-ms]
   (not (moment/no-older-than? asked now deadline-ms)))
@@ -89,8 +89,8 @@
 ;; The deadline is read on PyreCast's clock, not the wall clock, so the
 ;; acceptance suite can pass it by moving its clock forward.
 (defn- by-the-deadline!
-  "What LOOKUP!, a function of no arguments, answers, or nil once the
-   deadline has passed on CLOCK. The lookup is cancelled then, which frees
+  "What `lookup!`, a function of no arguments, answers, or nil once the
+   deadline has passed on `clock`. The lookup is cancelled then, which frees
    the request thread; a request it has open still runs to its own timeout."
   [clock lookup!]
   (let [asked  (now-on clock)
@@ -109,16 +109,16 @@
           (recur))))))
 
 (defn latest-observation-for-the-page
-  "What LOOKUP! answers, as the Weather Station Tool shows it: \"observed\",
+  "What `lookup!` answers, as the Weather Station Tool shows it: \"observed\",
    or \"service-unavailable\" when it has no observation or has not answered
-   by the deadline on CLOCK."
+   by the deadline on `clock`."
   [clock lookup!]
   (if-let [observation (by-the-deadline! clock lookup!)]
     (assoc observation :observation-status "observed")
     {:observation-status "service-unavailable"}))
 
 (defn get-latest-observation
-  "Called by name for the page, with the PROPERTIES of the station clicked, as
+  "Called by name for the page, with the `properties` of the station clicked, as
    `stations-on-the-map` sent them."
   [_ properties]
   (let [clock   (clock/clock)
