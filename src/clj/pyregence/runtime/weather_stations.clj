@@ -156,8 +156,11 @@
 
 (def ^:private observation-deadline-ms
   "How long, on PyreCast's clock, a click waits for its station's sources
-   before the page is told the weather service is unavailable."
-  15000)
+   before the page is told the weather service is unavailable. A click makes
+   its requests to ECCC one after another, which took 1.5 to 3 s in all
+   on 2026-12-08, so this leaves it room without keeping a user waiting
+   much longer than a working ECCC would."
+  5000)
 
 (def ^:private tick-ms
   "How often, in milliseconds, a waiting click asks PyreCast's clock whether
