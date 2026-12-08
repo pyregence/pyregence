@@ -201,3 +201,50 @@
                  (station-catalogue/get-stations! catalogue)))))
       (finally
         (.stop eccc 0)))))
+
+(deftest an-agency-that-lists-no-stations-at-all-keeps-the-stations-it-last-listed
+  ;; api.weather.gov/stations ends its list with a page of no stations. A
+  ;; first page with none lists nothing, which no agency PyreCast reads means.
+  (let [emptied? (atom false)
+        nws      (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0))
+        uri      (str "http://127.0.0.1:" (.getPort (.getAddress nws)))]
+    (.createContext nws "/stations"
+                    (reify
+                      HttpHandler
+                      (handle [_ exchange]
+                        (let [past-the-end? (.contains (str (.getQuery (.getRequestURI exchange))) "cursor=")
+                              reply         (.getBytes (json/write-str
+                                                        {"features"   (if (or @emptied? past-the-end?)
+                                                                        []
+                                                                        [{"id"         "https://api.weather.gov/stations/KSAC"
+                                                                          "geometry"   {"type" "Point" "coordinates" [-121.49 38.51]}
+                                                                          "properties" {"stationIdentifier" "KSAC"
+                                                                                        "name"              "Sacramento Executive Airport"
+                                                                                        "provider"          "ASOS"}}])
+                                                         "pagination" {"next" (str uri "/stations?cursor=past-the-end")}})
+                                                       "UTF-8")]
+                          (.sendResponseHeaders exchange 200 (alength reply))
+                          (with-open [body (.getResponseBody exchange)]
+                            (.write body reply))))))
+    (.start nws)
+    (try
+      (wiring/with-wiring
+        (reify
+          wiring/IWiring
+          (-station-catalogue [_]
+            (arch.station-catalogue.over-the-wire/StationCatalogue
+             [(station-list/->station-list (str uri "/stations")
+                                           (arch.station-list-parser.national-weather-service/StationListParser #{"ASOS"} #{})
+                                           {"User-Agent" "(pyrecast.org, support@sig-gis.com)"})]
+             1000)))
+        (let [catalogue (arch.station-catalogue/=>StationCatalogue)]
+          (station-catalogue/refresh-stations! catalogue)
+          (reset! emptied? true)
+          (station-catalogue/refresh-stations! catalogue)
+          (is (= [(station-listing/->station-listing (station/->station agency/national-weather-service "KSAC")
+                                                     "Sacramento Executive Airport"
+                                                     -121.49
+                                                     38.51)]
+                 (station-catalogue/get-stations! catalogue)))))
+      (finally
+        (.stop nws 0)))))
