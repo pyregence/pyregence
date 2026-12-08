@@ -248,3 +248,59 @@
                  (station-catalogue/get-stations! catalogue)))))
       (finally
         (.stop nws 0)))))
+
+(deftest a-refresh-that-reads-every-station-list-says-so
+  (let [eccc (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
+               (.createContext "/collections/swob-stations/items"
+                               (reify
+                                 HttpHandler
+                                 (handle [_ exchange]
+                                   (let [reply (.getBytes (json/write-str
+                                                           {"type"     "FeatureCollection"
+                                                            "features" [{"id"         "8102848"
+                                                                         "geometry"   {"type" "Point" "coordinates" [-65.165 45.693611 30.0]}
+                                                                         "properties" {"iata_id" "CAMS" "name" "MECHANIC SETTLEMENT" "msc_id" "8102848" "auto_man" "AUTO"}}]
+                                                            "links"    []})
+                                                          "UTF-8")]
+                                     (.sendResponseHeaders exchange 200 (alength reply))
+                                     (with-open [body (.getResponseBody exchange)]
+                                       (.write body reply))))))
+               (.start))]
+    (try
+      (wiring/with-wiring
+        (reify
+          wiring/IWiring
+          (-station-catalogue [_]
+            (arch.station-catalogue.over-the-wire/StationCatalogue
+             [(station-list/->station-list (str "http://127.0.0.1:" (.getPort (.getAddress eccc))
+                                                "/collections/swob-stations/items?f=json&lang=en&limit=5000")
+                                           (arch.station-list-parser.environment-canada/StationListParser)
+                                           {"User-Agent" "(pyrecast.org, support@sig-gis.com)"})]
+             1000)))
+        (is (true? (station-catalogue/refresh-stations! (arch.station-catalogue/=>StationCatalogue)))))
+      (finally
+        (.stop eccc 0)))))
+
+(deftest a-refresh-that-cannot-read-a-station-list-says-it-fell-short
+  (let [eccc (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
+               (.createContext "/collections/swob-stations/items"
+                               (reify
+                                 HttpHandler
+                                 (handle [_ exchange]
+                                   (.sendResponseHeaders exchange 503 -1)
+                                   (.close exchange))))
+               (.start))]
+    (try
+      (wiring/with-wiring
+        (reify
+          wiring/IWiring
+          (-station-catalogue [_]
+            (arch.station-catalogue.over-the-wire/StationCatalogue
+             [(station-list/->station-list (str "http://127.0.0.1:" (.getPort (.getAddress eccc))
+                                                "/collections/swob-stations/items?f=json&lang=en&limit=5000")
+                                           (arch.station-list-parser.environment-canada/StationListParser)
+                                           {"User-Agent" "(pyrecast.org, support@sig-gis.com)"})]
+             1000)))
+        (is (false? (station-catalogue/refresh-stations! (arch.station-catalogue/=>StationCatalogue)))))
+      (finally
+        (.stop eccc 0)))))

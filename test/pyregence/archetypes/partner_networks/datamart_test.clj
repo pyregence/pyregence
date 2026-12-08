@@ -218,3 +218,87 @@
                  (partner-networks/networks-of partner-networks "1029")))))
       (finally
         (.stop datamart 0)))))
+
+(deftest a-refresh-that-reads-every-network-listing-says-so
+  (let [datamart (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
+                   (.createContext "/20261130/WXO-DD/observations/swob-ml/partners/"
+                                   (reify
+                                     HttpHandler
+                                     (handle [_ exchange]
+                                       (let [listed {"/20261130/WXO-DD/observations/swob-ml/partners/"
+                                                     ["bc-forestry/"]
+                                                     "/20261130/WXO-DD/observations/swob-ml/partners/bc-forestry/20261130/"
+                                                     ["1029/"]}
+                                             path   (.getPath (.getRequestURI exchange))
+                                             reply  (.getBytes (apply str (map (fn [entry] (str "<a href=\"" entry "\">" entry "</a>"))
+                                                                               (get listed path)))
+                                                               "UTF-8")]
+                                         (.sendResponseHeaders exchange 200 (alength reply))
+                                         (with-open [body (.getResponseBody exchange)]
+                                           (.write body reply))))))
+                   (.start))]
+    (try
+      (wiring/with-wiring
+        (reify
+          wiring/IWiring
+          (-partner-networks [_]
+            (arch.partner-networks.datamart/PartnerNetworks (str "http://127.0.0.1:" (.getPort (.getAddress datamart)))
+                                                            1000
+                                                            (reify
+                                                              clock/IClock
+                                                              (now-ms [_] 1796070600000)))))
+        (is (true? (partner-networks/refresh-networks! (arch.partner-networks/=>PartnerNetworks)))))
+      (finally
+        (.stop datamart 0)))))
+
+(deftest a-refresh-that-cannot-read-the-days-partners-listing-says-it-fell-short
+  (let [datamart (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
+                   (.createContext "/20261130/WXO-DD/observations/swob-ml/partners/"
+                                   (reify
+                                     HttpHandler
+                                     (handle [_ exchange]
+                                       (.sendResponseHeaders exchange 503 -1)
+                                       (.close exchange))))
+                   (.start))]
+    (try
+      (wiring/with-wiring
+        (reify
+          wiring/IWiring
+          (-partner-networks [_]
+            (arch.partner-networks.datamart/PartnerNetworks (str "http://127.0.0.1:" (.getPort (.getAddress datamart)))
+                                                            1000
+                                                            (reify
+                                                              clock/IClock
+                                                              (now-ms [_] 1796070600000)))))
+        (is (false? (partner-networks/refresh-networks! (arch.partner-networks/=>PartnerNetworks)))))
+      (finally
+        (.stop datamart 0)))))
+
+(deftest a-refresh-that-cannot-read-a-networks-listing-says-it-fell-short
+  (let [datamart (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
+                   (.createContext "/20261130/WXO-DD/observations/swob-ml/partners/"
+                                   (reify
+                                     HttpHandler
+                                     (handle [_ exchange]
+                                       (let [path (.getPath (.getRequestURI exchange))]
+                                         (if (= "/20261130/WXO-DD/observations/swob-ml/partners/" path)
+                                           (let [reply (.getBytes "<a href=\"bc-forestry/\">bc-forestry/</a>" "UTF-8")]
+                                             (.sendResponseHeaders exchange 200 (alength reply))
+                                             (with-open [body (.getResponseBody exchange)]
+                                               (.write body reply)))
+                                           (do (.sendResponseHeaders exchange 503 -1)
+                                               (.close exchange)))))))
+                   (.start))]
+    (try
+      (wiring/with-wiring
+        (reify
+          wiring/IWiring
+          (-partner-networks [_]
+            (arch.partner-networks.datamart/PartnerNetworks (str "http://127.0.0.1:" (.getPort (.getAddress datamart)))
+                                                            1000
+                                                            (reify
+                                                              clock/IClock
+                                                              (now-ms [_] 1796070600000)))))
+        (is (false? (partner-networks/refresh-networks! (arch.partner-networks/=>PartnerNetworks)))))
+      (finally
+        (.stop datamart 0)))))
