@@ -463,10 +463,11 @@
         (is (some #(>= % before) (cutoffs @calls)) "old sessions of the account end")))))
 
 (deftest a-passed-code-lasts-the-code-window
-  (let [t (atom 0)]
+  (let [t (atom (System/currentTimeMillis))] ; codes are checked on this clock too
     (clock/install! (reify clock/IClock (now-ms [_] @t)))
     (try
       (let [cleared (:session (enter-code {} (valid-code)))]
+        (is (some? cleared) "the code is accepted")
         (swap! t + (* 16 60 1000))
         (is (= 403 (:status (authentication/set-user-password cleared account new-password link-token)))))
       (finally (clock/install! (clock/->SystemClock))))))
