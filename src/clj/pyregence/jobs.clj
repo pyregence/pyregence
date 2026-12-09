@@ -56,15 +56,11 @@
 ;; Weather Stations
 
 (defn start-get-weather-stations!
-  "Start the job the composition root built to keep the world's station
-   catalogue and partner networks current, and answer with it, for
-   `stop-get-weather-stations!`."
   []
   (doto (world/weather-station-refresh)
     (job/run!)))
 
 (defn stop-get-weather-stations!
-  "Stop JOB, as `start-get-weather-stations!` answered with it."
   [job]
   (job/stop! job))
 

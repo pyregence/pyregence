@@ -1,18 +1,11 @@
-(ns pyregence.api.source-registry
-  "The sources PyreCast can reach, each found by the source-type it was
-   registered under.")
+(ns pyregence.api.source-registry)
 
 (defprotocol ISourceRegistry
   (register! [source-registry source-type source]
-    "Make SOURCE, an ISource (pyregence.api.source), the one SOURCE-REGISTRY
-     answers with for SOURCE-TYPE, a source type
-     (pyregence.datatypes.source-type), and answer with SOURCE-REGISTRY, so
-     registrations can be threaded.")
+    "Register SOURCE under SOURCE-TYPE. Answers SOURCE-REGISTRY.")
   (get-source [source-registry source-type]
-    "The source SOURCE-REGISTRY holds for SOURCE-TYPE, a source type
-     (pyregence.datatypes.source-type).")
+    "The source registered under SOURCE-TYPE.")
   (get-source-group [source-registry]
-    "A group with no sources in it yet, whose source-types SOURCE-REGISTRY will
-     find the sources of.")
+    "An empty source group drawing on SOURCE-REGISTRY.")
   (source-types [source-registry]
-    "The source-types SOURCE-REGISTRY holds a source for, in no order."))
+    "The source types SOURCE-REGISTRY holds, in no order."))

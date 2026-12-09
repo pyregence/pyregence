@@ -9,8 +9,6 @@
            [java.net InetSocketAddress]))
 
 (deftest a-refresh-learns-which-network-files-a-partner-station
-  ;; The Datamart on 2026-11-30: FIVE MILE's directory, 1029, is under
-  ;; bc-forestry; ab-firewx holds other stations.
   (let [datamart (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
                    (.createContext "/20261130/WXO-DD/observations/swob-ml/partners/"
                                    (reify
@@ -92,8 +90,6 @@
         (.stop datamart 0)))))
 
 (deftest a-network-whose-listing-cannot-be-read-keeps-its-stations
-  ;; The partners listing is served throughout; on the second refresh only
-  ;; bc-forestry's day listing answers 503.
   (let [down?    (atom false)
         datamart (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
                    (.createContext "/20261130/WXO-DD/observations/swob-ml/partners/"
@@ -138,8 +134,6 @@
         (.stop datamart 0)))))
 
 (deftest a-network-missing-from-the-days-partners-listing-keeps-its-stations
-  ;; On the second refresh the partners listing no longer names bc-forestry,
-  ;; as before its first file of the day.
   (let [not-filed? (atom false)
         datamart   (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
                      (.createContext "/20261130/WXO-DD/observations/swob-ml/partners/"
@@ -180,8 +174,6 @@
         (.stop datamart 0)))))
 
 (deftest a-station-missing-from-its-networks-day-listing-keeps-its-network
-  ;; On the second refresh bc-forestry's day listing names another station
-  ;; but not 1029 yet, as just after 00:00 UTC.
   (let [early?   (atom false)
         datamart (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
                    (.createContext "/20261130/WXO-DD/observations/swob-ml/partners/"

@@ -25,7 +25,6 @@
        (arch.observation-normalizer/=>ObservationNormalizer (arch.unit-normalizer/=>UnitNormalizer)))))
 
 (deftest an-observation-published-in-swob-keeps-its-time-and-readings
-  ;; Mechanic Settlement, New Brunswick, as Environment Canada published it.
   (is (= (observation/->observation "2026-11-06T17:00:00.000Z"
                                     {:air-temperature   (quantity/->quantity 15.1 unit/degrees-celsius)
                                      :relative-humidity (quantity/->quantity 100 unit/percent)})
@@ -48,7 +47,6 @@
                "</om:ObservationCollection>")))))
 
 (deftest an-observation-published-by-environment-canadas-api-keeps-its-time-and-readings
-  ;; Mechanic Settlement, New Brunswick, from api.weather.gc.ca's swob-realtime.
   (is (= (observation/->observation "2026-11-06T17:00:00.000Z"
                                     {:air-temperature   (quantity/->quantity 15.1 unit/degrees-celsius)
                                      :relative-humidity (quantity/->quantity 100 unit/percent)})
@@ -66,9 +64,6 @@
                " \"numberMatched\": 1, \"numberReturned\": 1}")))))
 
 (deftest an-observation-published-by-the-national-weather-service-keeps-its-time-and-readings
-  ;; Sacramento Executive Airport, from api.weather.gov.
-  ;; Its temperature and dewpoint are ECCC's air temperature and dew point
-  ;; temperature, and read as them.
   (is (= (observation/->observation "2026-11-09T21:10:00+00:00"
                                     {:air-temperature       (quantity/->quantity 22 unit/degrees-celsius)
                                      :dew-point-temperature (quantity/->quantity 9.4 unit/degrees-celsius)
@@ -85,7 +80,6 @@
                " \"relativeHumidity\": {\"unitCode\": \"wmoUnit:percent\", \"value\": 46.465665330029, \"qualityControl\": \"V\"}}}")))))
 
 (deftest an-observation-published-in-a-shape-no-strategy-knows-is-unreadable
-  ;; An agency's JSON, in a shape no strategy is registered for.
   (is (= observation/unreadable
          (observation-normalizer/normalize
           (arch.observation-normalizer/=>ObservationNormalizer (arch.unit-normalizer/=>UnitNormalizer))
@@ -95,7 +89,6 @@
 ;; acceptance can show that red before the fix. Re-enable with the fix.
 #_
 (deftest a-partner-station-averaging-wind-over-two-minutes-keeps-its-wind
-  ;; Crowe Brook, New Brunswick, as its forestry network published it.
   (is (= (observation/->observation "2026-11-06T12:00:00.000Z"
                                     {:air-temperature      "15°C"
                                      :relative-humidity    "96%"

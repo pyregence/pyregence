@@ -19,8 +19,6 @@
                                                :relative-humidity {:value 100 :unit unit/percent}}}))))
 
 (deftest every-reading-pyrecast-sent-is-shown-by-its-name
-  ;; Mechanic Settlement on 2026-11-30, as ECCC's realtime collection
-  ;; published it.
   (is (= {"Air Temperature"       "6.8 °C"
           "Dew Point Temperature" "6.7 °C"
           "Wet Bulb Temperature"  "6.7 °C"}

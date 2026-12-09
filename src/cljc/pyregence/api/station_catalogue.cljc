@@ -1,17 +1,12 @@
-(ns pyregence.api.station-catalogue
-  "The weather stations PyreCast puts on its map.")
+(ns pyregence.api.station-catalogue)
 
 (defprotocol IStationCatalogue
   (get-stations! [station-catalogue]
-    "Every station PyreCast puts on its map, each as a station listing
-     (pyregence.datatypes.station-listing).")
+    "Every station listing PyreCast puts on its map.")
   (refresh-stations! [station-catalogue]
-    "Read again every station the agencies list, for `get-stations!` to
-     answer with from now on. Answers true when every agency's list was
-     read, and false when the refresh fell short: a list that could not be
-     read, or named no stations, keeps the stations last read of it."))
+    "Read every agency's station list again. Answers false if any list could not
+     be read or named no stations."))
 
 (defn station-catalogue?
-  "Whether X answers as a station catalogue."
   [x]
   (satisfies? IStationCatalogue x))

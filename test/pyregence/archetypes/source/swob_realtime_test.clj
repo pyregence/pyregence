@@ -31,9 +31,6 @@
                         (f))))
 
 (deftest a-station-is-observed-as-ecccs-realtime-collection-last-published-it
-  ;; Mechanic Settlement, New Brunswick, as api.weather.gc.ca's swob-realtime
-  ;; holds its two latest observations: oldest first, the collection's default
-  ;; order, served sorted and cut short only when the query asks.
   (let [observations [{"type"       "Feature"
                        "id"         "2026-11-06-1600-8102848-AUTO-swob.xml"
                        "geometry"   {"type" "Point" "coordinates" [-65.08 46.03 10]}
@@ -87,8 +84,6 @@
         (.stop eccc 0)))))
 
 (deftest ecccs-realtime-collection-is-asked-for-a-stations-latest-observation-alone
-  ;; The collection holds hundreds of observations a station: Mechanic
-  ;; Settlement matched 707 on 2026-11-30.
   (let [asked (atom nil)
         eccc  (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
                 (.createContext "/collections/swob-realtime/items"
@@ -144,7 +139,6 @@
                              (station/->station agency/environment-canada "8102848"))))))
 
 (deftest ecccs-realtime-collection-is-told-who-is-asking
-  ;; The MSC open-data usage policy asks for a meaningful User-Agent.
   (let [asked-by (atom nil)
         eccc     (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
                    (.createContext "/collections/swob-realtime/items"

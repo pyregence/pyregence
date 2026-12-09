@@ -34,27 +34,18 @@
             [triangulum.config                    :refer [get-config]]))
 
 (def ^:private request-timeout-ms
-  "As `pyregence.cli` publishes it for a config.edn that names none."
   10000)
 
 (defn- refresh-period-ms
-  "How long to wait between refreshes of the weather stations, in
-   milliseconds, as config.edn names it in minutes, which `pyregence.cli`
-   reads the same way."
   ^long []
   (->> (get-config :pyregence.weather-stations/get-observation-stations-every-n-minutes)
        (* 1000 60)
        (long)))
 
 (def ^:private refresh-retry-ms
-  "How long to wait after a refresh that could not read everything before
-   trying again, as `pyregence.cli` waits."
   (* 60 60 1000))
 
 (defn- station-lists
-  "Every agency's station list (pyregence.datatypes.station-list), asked for
-   as `pyregence.cli` asks for it, from the stand-in at URI, e.g.
-   \"http://127.0.0.1:41234\"."
   [^String uri]
   [(station-list/->station-list (str uri "/collections/swob-stations/items?f=json&lang=en&limit=5000")
                                 (arch.station-list-parser.environment-canada/StationListParser)
@@ -68,13 +59,6 @@
                                 {})])
 
 (defn -main
-  "Build the advanceable clock and the stand-in weather services, install them,
-   and hand the rest to the dispatch. ECCC's sources and partner networks are
-   the live ones, composed as `pyregence.cli/weather-station-world` composes
-   them, reaching the stand-in ECCC, and so is the station catalogue, reading
-   each agency's station list from it; the National Weather Service's source
-   stays a stand-in. The catalogue and partner networks are read again as
-   the acceptance clock is pushed, not on a thread that sleeps."
   [& args]
   (let [its-clock   (advanceable/advanceable-clock)
         arrangement (stand-in/shared-arrangement)

@@ -30,8 +30,6 @@
                         (f))))
 
 (deftest a-station-is-observed-as-the-national-weather-service-last-published-it
-  ;; Sacramento Executive Airport, as api.weather.gov answers a request for a
-  ;; station's latest observation. A station it does not know has no such path.
   (let [nws (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
               (.createContext "/stations/KSAC/observations/latest"
                               (reify
@@ -102,8 +100,6 @@
                              (station/->station agency/national-weather-service "KSAC"))))))
 
 (deftest the-national-weather-service-is-told-who-is-asking
-  ;; api.weather.gov asks every client to name itself in its User-Agent, as
-  ;; (website, contact), and may refuse one that does not.
   (let [asked-by (atom nil)
         nws      (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
                    (.createContext "/stations/KSAC/observations/latest"

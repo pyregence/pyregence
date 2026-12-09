@@ -74,8 +74,6 @@
             "pagination" {"next" "https://api.weather.gov/stations?cursor=2"}})))))
 
 (deftest the-national-weather-service-has-no-page-after-one-with-no-stations
-  ;; api.weather.gov names a next page even past the last station, and ends
-  ;; its list with a page that has none.
   (is (nil? (station-list-parser/next-page
              (arch.station-list-parser/=>StationListParser)
              (json/write-str

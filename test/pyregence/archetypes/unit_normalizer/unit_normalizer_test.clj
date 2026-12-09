@@ -20,37 +20,29 @@
 
 (deftest degrees-celsius-are-one-unit-however-an-agency-spells-them
   (let [unit-normalizer (arch.unit-normalizer/=>UnitNormalizer)]
-    ;; As Environment Canada spells it.
     (is (= unit/degrees-celsius
            (unit-normalizer/canonical-unit unit-normalizer "°C")))
-    ;; As the US National Weather Service spells it.
     (is (= unit/degrees-celsius
            (unit-normalizer/canonical-unit unit-normalizer "wmoUnit:degC")))))
 
 (deftest percent-is-one-unit-however-an-agency-spells-it
   (let [unit-normalizer (arch.unit-normalizer/=>UnitNormalizer)]
-    ;; As Environment Canada spells it.
     (is (= unit/percent
            (unit-normalizer/canonical-unit unit-normalizer "%")))
-    ;; As the US National Weather Service spells it.
     (is (= unit/percent
            (unit-normalizer/canonical-unit unit-normalizer "wmoUnit:percent")))))
 
 (deftest kilometres-per-hour-are-one-unit-however-an-agency-spells-them
   (let [unit-normalizer (arch.unit-normalizer/=>UnitNormalizer)]
-    ;; As Environment Canada spells it.
     (is (= unit/kilometres-per-hour
            (unit-normalizer/canonical-unit unit-normalizer "km/h")))
-    ;; As the US National Weather Service spells it.
     (is (= unit/kilometres-per-hour
            (unit-normalizer/canonical-unit unit-normalizer "wmoUnit:km_h-1")))))
 
 (deftest degrees-of-arc-are-one-unit-however-an-agency-spells-them
   (let [unit-normalizer (arch.unit-normalizer/=>UnitNormalizer)]
-    ;; As Environment Canada spells it.
     (is (= unit/degrees-of-arc
            (unit-normalizer/canonical-unit unit-normalizer "°")))
-    ;; As the US National Weather Service spells it.
     (is (= unit/degrees-of-arc
            (unit-normalizer/canonical-unit unit-normalizer "wmoUnit:degree_(angle)")))))
 

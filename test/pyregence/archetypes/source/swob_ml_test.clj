@@ -20,8 +20,6 @@
            [java.net InetSocketAddress]))
 
 (deftest a-core-station-is-observed-through-its-latest-station-file
-  ;; Mechanic Settlement: swob-stations gives its IATA id and that it reports
-  ;; automatically, which name its file in the Datamart's latest/.
   (let [eccc (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
                (.createContext "/collections/swob-stations/items"
                                (reify
@@ -95,9 +93,6 @@
         (.stop eccc 0)))))
 
 (deftest a-partner-station-is-observed-through-this-hours-station-file
-  ;; FIVE MILE, a BC Wildfire station: swob-partner-stations gives its IATA
-  ;; id, which names its directory, and its MSC id, which names its files,
-  ;; filed under bc-forestry and the hour each was observed.
   (let [eccc (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
                (.createContext "/collections/swob-stations/items"
                                (reify
@@ -180,8 +175,6 @@
         (.stop eccc 0)))))
 
 (deftest a-partner-station-whose-file-for-this-hour-is-not-yet-filed-is-observed-through-the-last-hours
-  ;; At 00:30 on 2026-12-01 FIVE MILE's 00:00 file is not filed yet; its
-  ;; 23:00 file is, under the day before.
   (let [eccc (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
                (.createContext "/collections/swob-stations/items"
                                (reify
@@ -264,7 +257,6 @@
         (.stop eccc 0)))))
 
 (deftest a-partner-station-whose-network-is-not-yet-known-is-unavailable
-  ;; Until the next refresh of partner networks learns it.
   (let [eccc (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
                (.createContext "/collections/swob-stations/items"
                                (reify
@@ -374,7 +366,6 @@
                                (station/->station agency/environment-canada "8102848")))))))
 
 (deftest the-datamart-is-told-who-is-asking
-  ;; The MSC open-data usage policy asks for a meaningful User-Agent.
   (let [asked-by (atom nil)
         eccc     (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
                    (.createContext "/collections/swob-stations/items"

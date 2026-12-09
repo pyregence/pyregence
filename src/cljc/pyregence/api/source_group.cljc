@@ -1,16 +1,12 @@
-(ns pyregence.api.source-group
-  "Sources tried in turn, answering as though they were one.")
+(ns pyregence.api.source-group)
 
 (defprotocol ISourceGroup
   (with-source-type [source-group source-type strategy]
-    "SOURCE-GROUP, with the source registered under SOURCE-TYPE, a source type
-     (pyregence.datatypes.source-type), tried after those already in it, as
-     persistently as STRATEGY, a strategy (pyregence.datatypes.strategy),
-     says.")
+    "SOURCE-GROUP, also trying the source registered under SOURCE-TYPE, after
+     those already in it, under STRATEGY.")
   (source-types [source-group]
-    "The source-types SOURCE-GROUP tries, in the order it tries them."))
+    "The source types SOURCE-GROUP tries, in order."))
 
 (defn source-group?
-  "Whether X answers as a source group."
   [x]
   (satisfies? ISourceGroup x))

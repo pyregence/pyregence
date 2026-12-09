@@ -15,7 +15,6 @@
            [java.net InetSocketAddress]))
 
 (deftest a-refreshed-catalogue-lists-each-station-an-agency-lists
-  ;; Mechanic Settlement, as api.weather.gc.ca's swob-stations lists it.
   (let [eccc (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
                (.createContext "/collections/swob-stations/items"
                                (reify
@@ -57,7 +56,6 @@
         (.stop eccc 0)))))
 
 (deftest a-refreshed-catalogue-lists-the-stations-on-every-page
-  ;; swob-stations, two stations a page, links to its next page until the last.
   (let [eccc (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0))
         uri  (str "http://127.0.0.1:" (.getPort (.getAddress eccc)))]
     (.createContext eccc "/collections/swob-stations/items"
@@ -158,7 +156,6 @@
         (.stop nws 0)))))
 
 (deftest an-agency-that-cannot-list-its-stations-keeps-the-stations-it-last-listed
-  ;; Until the next refresh that reads them, which is a day away.
   (let [down? (atom false)
         eccc  (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
                 (.createContext "/collections/swob-stations/items"
@@ -203,8 +200,6 @@
         (.stop eccc 0)))))
 
 (deftest an-agency-that-lists-no-stations-at-all-keeps-the-stations-it-last-listed
-  ;; api.weather.gov/stations ends its list with a page of no stations. A
-  ;; first page with none lists nothing, which no agency PyreCast reads means.
   (let [emptied? (atom false)
         nws      (doto (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0))
         uri      (str "http://127.0.0.1:" (.getPort (.getAddress nws)))]
