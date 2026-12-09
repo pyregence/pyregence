@@ -151,6 +151,20 @@
     (sql-primitive (call-sql "spend_totp_step" user-id step))
     false))
 
+^:rct/test
+(comment
+  ;; The same code is accepted once, and refused the second time.
+  (let [user-id 24
+        secret  "JBSWY3DPEHPK3PXP"
+        _       (call-sql "delete_totp_setup" user-id)
+        _       (call-sql "create_totp_setup" user-id secret)
+        _       (call-sql "mark_totp_verified" user-id)
+        code    (str (totp/get-current-totp-code secret))]
+    [(spend-authenticator-code! user-id secret code)
+     (spend-authenticator-code! user-id secret code)])
+  ;=> [true false]
+  )
+
 (defn- second-factor-user
   "The user, when `code` holds up against whichever second factor they configured, else nil."
   [{:keys [user-id user-email]} code]
