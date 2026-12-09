@@ -287,7 +287,7 @@
   [request]
   ;; PYR1-1675: An ended session is unauthenticated; other refusals remain forbidden.
   (if (session-ended? request)
-    (data-response session-ended/message {:status session-ended/status})
+    (session-ended/refusal)
     (response/forbidden-response request)))
 
 ^:rct/test
