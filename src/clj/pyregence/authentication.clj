@@ -839,8 +839,9 @@
         valid-code (str (totp/get-current-totp-code secret))
         response (regenerate-backup-codes {:user-id user-id} valid-code)]
     (when (= 200 (:status response))
-      (seq? (:backup-codes (read-string (:body response)))))))
-  ;=> true
+      (count (:backup-codes (read-string (:body response))))))
+  ;=> 10
+  )
 
 (defn enable-email-2fa
   "Enables email-based 2FA after verifying the provided code."
@@ -933,10 +934,14 @@
 
   ;; Test successful removal
   (let [user-id 24
+        _ (call-sql "delete_totp_setup" user-id)
+        _ (call-sql "create_totp_setup" user-id "JBSWY3DPEHPK3PXP")
+        _ (call-sql "mark_totp_verified" user-id)
         secret (:secret (first (call-sql "get_totp_setup" user-id)))
         valid-code (str (totp/get-current-totp-code secret))]
-    (remove-totp {:user-id user-id} valid-code)))
-  ;=>> {:status 200, :body "{:message \"Two-factor authentication has been disabled\"}"}
+    (remove-totp {:user-id user-id} valid-code))
+  ;=>> {:status 200, :body "{:message \"Two-Factor authentication has been disabled\"}"}
+  )
 
 
 
