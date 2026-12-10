@@ -79,6 +79,7 @@ CREATE TABLE user_totp (
     user_id    INTEGER PRIMARY KEY REFERENCES users(user_uid) ON DELETE CASCADE,
     secret     TEXT NOT NULL,
     verified   BOOLEAN DEFAULT FALSE,
+    spent_step BIGINT DEFAULT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );

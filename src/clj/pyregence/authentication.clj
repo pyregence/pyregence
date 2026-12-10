@@ -143,12 +143,34 @@
   [user-id]
   (#{:totp :email} (:two-factor (get-user-settings user-id))))
 
+(defn- spend-authenticator-code!
+  "Whether `code` is `user-id`'s authenticator code now and its time step was not spent yet. Spends
+   it, so the same code is refused everywhere for the rest of its 30 seconds."
+  [user-id secret code]
+  (if-let [step (totp/code-step secret code (clock/now))]
+    (sql-primitive (call-sql "spend_totp_step" user-id step))
+    false))
+
+^:rct/test
+(comment
+  ;; The same code is accepted once, and refused the second time.
+  (let [user-id 24
+        secret  "JBSWY3DPEHPK3PXP"
+        _       (call-sql "delete_totp_setup" user-id)
+        _       (call-sql "create_totp_setup" user-id secret)
+        _       (call-sql "mark_totp_verified" user-id)
+        code    (str (totp/get-current-totp-code secret))]
+    [(spend-authenticator-code! user-id secret code)
+     (spend-authenticator-code! user-id secret code)])
+  ;=> [true false]
+  )
+
 (defn- second-factor-user
   "The user, when `code` holds up against whichever second factor they configured, else nil."
   [{:keys [user-id user-email]} code]
   (case (owed-second-factor user-id)
     :totp  (when-let [{:keys [secret] :as user} (first (call-sql "get_user_with_totp" user-id))]
-             (when (or (totp/validate-totp-code secret code)
+             (when (or (spend-authenticator-code! user-id secret code)
                        (sql-primitive (call-sql "use_backup_code" {:log? false} user-id code)))
                user))
     :email (first (call-sql "verify_user_2fa" {:log? false} user-email code))
@@ -709,7 +731,7 @@
         verified
         (data-response "TOTP is already verified" {:status 400})
 
-        (not (totp/validate-totp-code secret code))
+        (not (spend-authenticator-code! user-id secret code))
         (data-response "Invalid verification code" {:status 400})
 
         :else
@@ -796,7 +818,7 @@
         (not verified)
         (data-response "TOTP is not enabled for this account" {:status 400})
 
-        (not (or (totp/validate-totp-code secret code)
+        (not (or (spend-authenticator-code! user-id secret code)
                  (sql-primitive (call-sql "use_backup_code" {:log? false} user-id code))))
         (data-response "Invalid code" {:status 403})
 
@@ -831,8 +853,9 @@
         valid-code (str (totp/get-current-totp-code secret))
         response (regenerate-backup-codes {:user-id user-id} valid-code)]
     (when (= 200 (:status response))
-      (seq? (:backup-codes (read-string (:body response)))))))
-  ;=> true
+      (count (:backup-codes (read-string (:body response))))))
+  ;=> 10
+  )
 
 (defn enable-email-2fa
   "Enables email-based 2FA after verifying the provided code."
@@ -897,7 +920,7 @@
         (not verified)
         (data-response "TOTP is not enabled for this account" {:status 400})
 
-        (not (or (totp/validate-totp-code secret code)
+        (not (or (spend-authenticator-code! user-id secret code)
                  (sql-primitive (call-sql "use_backup_code" {:log? false} user-id code))))
         (data-response "Invalid code" {:status 403})
 
@@ -925,10 +948,14 @@
 
   ;; Test successful removal
   (let [user-id 24
+        _ (call-sql "delete_totp_setup" user-id)
+        _ (call-sql "create_totp_setup" user-id "JBSWY3DPEHPK3PXP")
+        _ (call-sql "mark_totp_verified" user-id)
         secret (:secret (first (call-sql "get_totp_setup" user-id)))
         valid-code (str (totp/get-current-totp-code secret))]
-    (remove-totp {:user-id user-id} valid-code)))
-  ;=>> {:status 200, :body "{:message \"Two-factor authentication has been disabled\"}"}
+    (remove-totp {:user-id user-id} valid-code))
+  ;=>> {:status 200, :body "{:message \"Two-Factor authentication has been disabled\"}"}
+  )
 
 
 
