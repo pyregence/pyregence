@@ -215,13 +215,13 @@
    `:ecmwf` and `:nve` are injected at runtime from the organization_layers DB
    table, so they're easy to forget here - leaving them out strands the NFDRS
    parameter selected when you switch to those models."
-  #{:nbm :hrrr :rrfs :hrdps :rdps :gdps :hybrid :hybrid-canada :gfs0p125 :gfs0p25 :nam-awip12 :nam-conusnest :cansac-wrf :rtma-ru
+  #{:nbm :hrrr :rrfs :hrdps :rdps :gdps :hybrid :hybrid-canada :gfs0p125 :gfs0p25 :cansac-wrf :rtma-ru
     :ecmwf :nve :cffdrs})
 
 (def ^:private non-cffdrs-weather-models
   "All non-CFFDRS weather models. The CFFDRS-only Weather Parameters are
    disabled-for these so they can only be selected with the CFFDRS model."
-  #{:nbm :hrrr :rrfs :hrdps :rdps :gdps :hybrid :hybrid-canada :gfs0p125 :gfs0p25 :nam-awip12 :nam-conusnest :cansac-wrf :rtma-ru
+  #{:nbm :hrrr :rrfs :hrdps :rdps :gdps :hybrid :hybrid-canada :gfs0p125 :gfs0p25 :cansac-wrf :rtma-ru
     :nfdrs-constant :nfdrs-variable :ecmwf :nve})
 
 (def ^:private metric-weather-models
@@ -608,16 +608,16 @@
                                                                         ;; 57, which is only physical as mm/hr (57 in/hr is not).
                                                                         :units-metric    "mm"
                                                                         :style-metric    "apcp01-metric-css"
-                                                                        :disabled-for    #{:nam-awip12 :nbm :cansac-wrf :rtma-ru :ecmwf :nve :nfdrs-constant :nfdrs-variable :cffdrs}
+                                                                        :disabled-for    #{:nbm :cansac-wrf :rtma-ru :ecmwf :nve :nfdrs-constant :nfdrs-variable :cffdrs}
                                                                         :reverse-legend? false}
                                                               :smoke   {:opt-label    "Smoke density"
                                                                         :filter       "smoke"
                                                                         :units        "\u00b5g/m\u00b3"
-                                                                        :disabled-for #{:hrdps :rdps :gdps :gfs0p125 :gfs0p25 :hybrid :hybrid-canada :nam-awip12 :nam-conusnest :nbm :cansac-wrf :rtma-ru :ecmwf :nve :nfdrs-constant :nfdrs-variable :cffdrs}}
+                                                                        :disabled-for #{:hrdps :rdps :gdps :gfs0p125 :gfs0p25 :hybrid :hybrid-canada :nbm :cansac-wrf :rtma-ru :ecmwf :nve :nfdrs-constant :nfdrs-variable :cffdrs}}
                                                               :tcdc    {:opt-label    "Total cloud cover"
                                                                         :filter       "tcdc"
                                                                         :units        "%"
-                                                                        :disabled-for #{:hrdps :rdps :gdps :gfs0p125 :gfs0p25 :hybrid :hybrid-canada :nam-awip12 :nbm :cansac-wrf :ecmwf :nve :nfdrs-constant :nfdrs-variable :cffdrs}}
+                                                                        :disabled-for #{:hrdps :rdps :gdps :gfs0p125 :gfs0p25 :hybrid :hybrid-canada :nbm :cansac-wrf :ecmwf :nve :nfdrs-constant :nfdrs-variable :cffdrs}}
                                                               :bui     {:opt-label "Buildup Index"
                                                                         :filter    "bui"
                                                                         :units     ""
