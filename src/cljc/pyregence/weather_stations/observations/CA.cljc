@@ -9,10 +9,22 @@
        (map str/capitalize)
        (str/join " ")))
 
+(def ^:private latest-observation-max-age-hours
+  "A reading older than this is not shown as the latest observation: ECCC's
+  REST collection can stop updating a station while its XML file stays current."
+  3)
+
+(defn- hours-ago-iso
+  [hours]
+  (let [ms (* hours 60 60 1000)]
+    #?(:clj  (str (.minusMillis (.truncatedTo (java.time.Instant/now) java.time.temporal.ChronoUnit/SECONDS) ms))
+       :cljs (.toISOString (js/Date. (- (.now js/Date) ms))))))
+
 (defn station-id->url
   [station-id]
   ;;TODO consider adding query params to get only what the server needs (see preferred properties)
-  (str "https://api.weather.gc.ca/collections/swob-realtime/items?f=json&sortby=-date_tm-value&limit=1&msc_id-value=" station-id))
+  (str "https://api.weather.gc.ca/collections/swob-realtime/items?f=json&sortby=-date_tm-value&limit=1&msc_id-value=" station-id
+       "&datetime=" (hours-ago-iso latest-observation-max-age-hours) "/.."))
 
 (comment
   ;; example CA rest api http observation response
