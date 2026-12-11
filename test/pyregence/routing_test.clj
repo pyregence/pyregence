@@ -5,18 +5,6 @@
    [pyregence.routing    :refer [routes]]
    [triangulum.config    :as    config]))
 
-;; -----------------------------------------------------------------------------
-;; Org member-management gate (PYR1-1547)
-;; -----------------------------------------------------------------------------
-;;
-;; Managing org members is intentionally a paid capability: every real
-;; organization is on a paid tier (Pro or Enterprise), and tier1/free is
-;; reserved for individual members who don't belong to an org. These routes are
-;; therefore gated on `#{:organization-admin :tier2-pro :token}`, evaluated with
-;; AND semantics - the caller must be an accepted org-admin AND on a paid
-;; (>= tier2-pro) tier AND present a valid token. Super-admins and account
-;; managers bypass the tier check.
-
 (def ^:private member-management-routes
   [[:post "/clj/get-org-member-users"]
    [:post "/clj/add-org-users"]
@@ -28,14 +16,14 @@
   (doseq [route member-management-routes]
     (testing (str route " gate")
       (let [auth-type (get-in routes [route :auth-type])]
-        (is (= #{:organization-admin :tier2-pro :token} auth-type)
+        (is (= #{:organization-admin :small-utility :token} auth-type)
             "should require an org-admin, on a paid tier, with a valid token")))))
 
 ;; -----------------------------------------------------------------------------
 ;; route-authenticator behaviour for the member-management gate
 ;; -----------------------------------------------------------------------------
 
-(def ^:private gate #{:organization-admin :tier2-pro :token})
+(def ^:private gate #{:organization-admin :small-utility :token})
 (def ^:private valid-token "test-auth-token")
 
 (defn- request
@@ -50,16 +38,16 @@
 
 (deftest member-management-gate-behaviour
   (with-redefs [config/get-config (fn [& _] valid-token)]
-    (testing "org-admin on a paid tier (Pro) passes"
+    (testing "org-admin on a paid tier passes"
       (is (true? (handlers/route-authenticator
                   (request {:role "organization_admin" :membership "accepted"
-                            :tier "tier2_pro" :token valid-token})
+                            :tier "small_utility" :token valid-token})
                   gate))))
 
-    (testing "org-admin on tier1/free is blocked (the reported ticket scenario)"
+    (testing "org-admin on the community tier is blocked (the reported ticket scenario)"
       (is (false? (handlers/route-authenticator
                    (request {:role "organization_admin" :membership "accepted"
-                             :tier "tier1_free_registered" :token valid-token})
+                             :tier "community" :token valid-token})
                    gate))))
 
     (testing "super-admin bypasses the tier check"
@@ -80,7 +68,7 @@
     (testing "a paid-tier org-admin without a valid token is blocked"
       (is (false? (handlers/route-authenticator
                    (request {:role "organization_admin" :membership "accepted"
-                             :tier "tier2_pro" :token "wrong-token"})
+                             :tier "small_utility" :token "wrong-token"})
                    gate))))))
 
 ;; -----------------------------------------------------------------------------
