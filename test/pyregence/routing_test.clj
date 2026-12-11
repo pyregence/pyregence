@@ -44,7 +44,7 @@
                             :tier "small_utility" :token valid-token})
                   gate))))
 
-    (testing "org-admin on tier1/free is blocked (the reported ticket scenario)"
+    (testing "org-admin on the community tier is blocked (the reported ticket scenario)"
       (is (false? (handlers/route-authenticator
                    (request {:role "organization_admin" :membership "accepted"
                              :tier "community" :token valid-token})
