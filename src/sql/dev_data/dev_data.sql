@@ -1,9 +1,5 @@
 -- NAMESPACE: dev-data
 
--- All real organizations are on a paid tier (Pro or Enterprise); tier1/free is
--- reserved for individual members who don't belong to an org. Seed orgs on a
--- paid tier so the org-admin flows (member management, etc.) are exercisable
--- locally instead of 403ing under the tier2-pro route gate.
 INSERT INTO organizations
     (organization_uid, org_unique_id, org_name, email_domains, auto_add, auto_accept, subscription_tier)
 VALUES
