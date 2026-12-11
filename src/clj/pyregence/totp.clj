@@ -1,7 +1,8 @@
 (ns pyregence.totp
   (:require [one-time.core  :as ot]
             [one-time.uri   :as uri])
-  (:import [java.security SecureRandom]))
+  (:import [java.security SecureRandom]
+           [java.util Date]))
 
 (defn generate-secret
   "Generate a new TOTP secret key"
@@ -16,14 +17,18 @@
                  :user user-email
                  :secret secret}))
 
-(defn validate-totp-code
-  "Validate a TOTP code against a secret.
-  Returns true if valid, false otherwise."
-  [secret code]
+(def ^:private step-ms
+  "How long each authenticator code lasts, as RFC 6238 and one-time default it."
+  30000)
+
+(defn code-step
+  "The time step `code` is `secret`'s authenticator code for at `now-ms`, or nil when it is not."
+  [secret code now-ms]
   (try
-    (ot/is-valid-totp-token? (Long/parseLong code) secret)
+    (when (ot/is-valid-totp-token? (Long/parseLong code) secret {:date (Date. (long now-ms))})
+      (quot now-ms step-ms))
     (catch NumberFormatException _
-      false)))
+      nil)))
 
 (defn generate-backup-codes
   "Generate n random backup codes.
