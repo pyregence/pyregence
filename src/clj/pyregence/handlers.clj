@@ -225,7 +225,7 @@
       (route-authenticator {:session {:user-id 999 :user-role "member" :created-at now :last-active now}} :member)))
   ;=> true
 
-  ;; a plain member does not satisfy :tier2-pro (guards authorized?'s trailing `true` default).
+  ;; a plain member does not satisfy :small-utility (guards authorized?'s trailing `true` default).
   (with-redefs [call-sql (fn [& _] [{:get_user_session_invalidated_at 0}])]
     (let [now (System/currentTimeMillis)]
       (route-authenticator {:session {:user-id 1 :user-role "member" :created-at now :last-active now}} :small-utility)))
