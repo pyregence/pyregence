@@ -215,13 +215,13 @@
    `:ecmwf` and `:nve` are injected at runtime from the organization_layers DB
    table, so they're easy to forget here - leaving them out strands the NFDRS
    parameter selected when you switch to those models."
-  #{:nbm :hrrr :rrfs :hrdps :rdps :gdps :hybrid :hybrid-canada :gfs0p125 :gfs0p25 :nam-awip12 :nam-conusnest :cansac-wrf :rtma-ru
+  #{:nbm :hrrr :rrfs :hrdps :rdps :gdps :hybrid :hybrid-canada :gfs0p125 :gfs0p25 :cansac-wrf :rtma-ru
     :ecmwf :nve :cffdrs})
 
 (def ^:private non-cffdrs-weather-models
   "All non-CFFDRS weather models. The CFFDRS-only Weather Parameters are
    disabled-for these so they can only be selected with the CFFDRS model."
-  #{:nbm :hrrr :rrfs :hrdps :rdps :gdps :hybrid :hybrid-canada :gfs0p125 :gfs0p25 :nam-awip12 :nam-conusnest :cansac-wrf :rtma-ru
+  #{:nbm :hrrr :rrfs :hrdps :rdps :gdps :hybrid :hybrid-canada :gfs0p125 :gfs0p25 :cansac-wrf :rtma-ru
     :nfdrs-constant :nfdrs-variable :ecmwf :nve})
 
 (def ^:private metric-weather-models
@@ -608,16 +608,16 @@
                                                                         ;; 57, which is only physical as mm/hr (57 in/hr is not).
                                                                         :units-metric    "mm"
                                                                         :style-metric    "apcp01-metric-css"
-                                                                        :disabled-for    #{:nam-awip12 :nbm :cansac-wrf :rtma-ru :ecmwf :nve :nfdrs-constant :nfdrs-variable :cffdrs}
+                                                                        :disabled-for    #{:nbm :cansac-wrf :rtma-ru :ecmwf :nve :nfdrs-constant :nfdrs-variable :cffdrs}
                                                                         :reverse-legend? false}
                                                               :smoke   {:opt-label    "Smoke density"
                                                                         :filter       "smoke"
                                                                         :units        "\u00b5g/m\u00b3"
-                                                                        :disabled-for #{:hrdps :rdps :gdps :gfs0p125 :gfs0p25 :hybrid :hybrid-canada :nam-awip12 :nam-conusnest :nbm :cansac-wrf :rtma-ru :ecmwf :nve :nfdrs-constant :nfdrs-variable :cffdrs}}
+                                                                        :disabled-for #{:hrdps :rdps :gdps :gfs0p125 :gfs0p25 :hybrid :hybrid-canada :nbm :cansac-wrf :rtma-ru :ecmwf :nve :nfdrs-constant :nfdrs-variable :cffdrs}}
                                                               :tcdc    {:opt-label    "Total cloud cover"
                                                                         :filter       "tcdc"
                                                                         :units        "%"
-                                                                        :disabled-for #{:hrdps :rdps :gdps :gfs0p125 :gfs0p25 :hybrid :hybrid-canada :nam-awip12 :nbm :cansac-wrf :ecmwf :nve :nfdrs-constant :nfdrs-variable :cffdrs}}
+                                                                        :disabled-for #{:hrdps :rdps :gdps :gfs0p125 :gfs0p25 :hybrid :hybrid-canada :nbm :cansac-wrf :ecmwf :nve :nfdrs-constant :nfdrs-variable :cffdrs}}
                                                               :bui     {:opt-label "Buildup Index"
                                                                         :filter    "bui"
                                                                         :units     ""
@@ -1894,14 +1894,8 @@
              "g2_tmpf_h" "g2_tmpf_l" "g2_wd_a" "g2_wd_h" "g2_wd_l" "g2_wg_a"
              "g2_wg_h" "g2_wg_l" "g2_ws_a" "g2_ws_h" "g2_ws_l"
              "m_area_a" "m_area_h" "m_area_l" "m_pligr_a" "m_pligr_h" "m_pligr_l"
-             "m_str_a" "m_str_h" "m_str_l" "m_vol_a" "m_vol_h" "m_vol_l" "n1_ffwi_a"
-             "n1_ffwi_h" "n1_ffwi_l" "n1_pign_a" "n1_pign_h" "n1_pign_l" "n1_rh_a"
-             "n1_rh_h" "n1_rh_l" "n1_tmpf_a" "n1_tmpf_h" "n1_tmpf_l" "n1_wd_a"
-             "n1_wd_h" "n1_wd_l" "n1_wg_a" "n1_wg_h" "n1_wg_l" "n1_ws_a" "n1_ws_h"
-             "n1_ws_l" "n2_ffwi_a" "n2_ffwi_h" "n2_ffwi_l" "n2_pign_a" "n2_pign_h"
-             "n2_pign_l" "n2_rh_a" "n2_rh_h" "n2_rh_l" "n2_tmpf_a" "n2_tmpf_h"
-             "n2_tmpf_l" "n2_wd_a" "n2_wd_h" "n2_wd_l" "n2_wg_a" "n2_wg_h"
-             "n2_wg_l" "n2_ws_a" "n2_ws_h" "n2_ws_l" "r_ffwi_a" "r_ffwi_h"
+             "m_str_a" "m_str_h" "m_str_l" "m_vol_a" "m_vol_h" "m_vol_l"
+             "r_ffwi_a" "r_ffwi_h"
              "r_ffwi_l" "r_pign_a" "r_pign_h" "r_pign_l" "r_rh_a" "r_rh_h"
              "r_rh_l" "r_tmpf_a" "r_tmpf_h" "r_tmpf_l" "r_wd_a" "r_wd_h"
              "r_wd_l" "r_wg_a" "r_wg_h" "r_wg_l" "r_ws_a" "r_ws_h" "r_ws_l"]))

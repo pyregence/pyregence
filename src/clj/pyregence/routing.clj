@@ -74,6 +74,10 @@
    [:post "/clj/verify-2fa"]                         {:handler (clj-handler authentication/verify-2fa {:log-args? false})
                                                      :auth-type :token
                                                      :auth-action :block}
+   ;; :token, since a login still waiting on its code asks too. The handler reads the session itself.
+   [:post "/clj/send-2fa-code"]                      {:handler (clj-handler authentication/send-2fa-code)
+                                                     :auth-type :token
+                                                     :auth-action :block}
    [:post "/clj/verify-user-email"]                  {:handler (clj-handler authentication/verify-user-email {:log-args? false})
                                                      :auth-type :token
                                                      :auth-action :block}

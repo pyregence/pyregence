@@ -6,6 +6,7 @@
             [pyregence.sentry           :as sentry]
             [pyregence.session          :as session]
             [pyregence.session-cookie   :as session-cookie]
+            [pyregence.session-ended    :as session-ended]
             [pyregence.throttle         :as throttle]
             [pyregence.totp             :as totp]
             [pyregence.utils            :refer [nil-on-error ->uuid]]
@@ -142,12 +143,34 @@
   [user-id]
   (#{:totp :email} (:two-factor (get-user-settings user-id))))
 
+(defn- spend-authenticator-code!
+  "Whether `code` is `user-id`'s authenticator code now and its time step was not spent yet. Spends
+   it, so the same code is refused everywhere for the rest of its 30 seconds."
+  [user-id secret code]
+  (if-let [step (totp/code-step secret code (clock/now))]
+    (sql-primitive (call-sql "spend_totp_step" user-id step))
+    false))
+
+^:rct/test
+(comment
+  ;; The same code is accepted once, and refused the second time.
+  (let [user-id 24
+        secret  "JBSWY3DPEHPK3PXP"
+        _       (call-sql "delete_totp_setup" user-id)
+        _       (call-sql "create_totp_setup" user-id secret)
+        _       (call-sql "mark_totp_verified" user-id)
+        code    (str (totp/get-current-totp-code secret))]
+    [(spend-authenticator-code! user-id secret code)
+     (spend-authenticator-code! user-id secret code)])
+  ;=> [true false]
+  )
+
 (defn- second-factor-user
   "The user, when `code` holds up against whichever second factor they configured, else nil."
   [{:keys [user-id user-email]} code]
   (case (owed-second-factor user-id)
     :totp  (when-let [{:keys [secret] :as user} (first (call-sql "get_user_with_totp" user-id))]
-             (when (or (totp/validate-totp-code secret code)
+             (when (or (spend-authenticator-code! user-id secret code)
                        (sql-primitive (call-sql "use_backup_code" {:log? false} user-id code)))
                user))
     :email (first (call-sql "verify_user_2fa" {:log? false} user-email code))
@@ -176,11 +199,17 @@
 (defn- mail-code!
   "Mails a 2FA code and says whether it went. A failure is only logged, since the page can resend."
   [user-email]
-  (try (not= 400 (:status (email/send-email! nil user-email :2fa)))
+  (try (not= 400 (:status (email/send-2fa-code user-email)))
        (catch Exception e
          (sentry/report-exception! e)
          (log-str "Sending the 2FA code failed: " (ex-message e))
          false)))
+
+(defn- code-mailed
+  "Mails `user-email` a code and answers whether it went, so the page can offer it again."
+  [user-email]
+  (let [sent? (mail-code! user-email)]
+    (data-response {:sent? sent?} {:status (if sent? 200 502)})))
 
 (defn- await-second-factor!
   "Marks `session` as waiting, from `now`, for `user`'s second factor, mailing the code for :email."
@@ -346,8 +375,7 @@
   [_ email token]
   (let [{:keys [user-id user-email] :as user} (link-user email token)]
     (if (and user (= :email (owed-second-factor user-id)))
-      (let [sent? (mail-code! user-email)]
-        (data-response {:sent? sent?} {:status (if sent? 200 502)}))
+      (code-mailed user-email)
       (invalid-reset-link))))
 
 (defn verify-reset-code
@@ -436,7 +464,7 @@
     (call-sql "set_verification_token" email "rct-reset" nil)
     (try
       (let [opened  (check-reset-link {} email "rct-reset")
-            _       (with-redefs [email/send-email! (fn [_ to _] (reset! printed (with-out-str (email/mock-send-2fa-code to))))]
+            _       (with-redefs [email/send-2fa-code (fn [to] (reset! printed (with-out-str (email/mock-send-2fa-code to))))]
                       (send-reset-code {} email "rct-reset"))
             other   (check-reset-link {} email "rct-reset")
             code    (second (re-find #"2FA CODE for .* : (\d+)" @printed))
@@ -456,7 +484,7 @@
     (call-sql "update_user_settings" user-id (pr-str {:timezone :utc :two-factor :email}))
     (call-sql "set_verification_token" email "rct-reset" nil)
     (try
-      (with-redefs [email/send-email! (fn [_ to _] (with-out-str (email/mock-send-2fa-code to)))]
+      (with-redefs [email/send-2fa-code (fn [to] (with-out-str (email/mock-send-2fa-code to)))]
         (log-in {} email "email2fa"))
       (:status (check-reset-link {} email "rct-reset"))
       (finally
@@ -491,20 +519,27 @@
 ;;; 2FA Core Functions
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defn- pending-login
+  "Who the session's marker awaits a code from, or nil without a live marker or once their password
+   changed since its password step."
+  [session]
+  (let [pending (session/pending-user session (clock/now))]
+    (when (and pending (not (password-changed? pending)))
+      pending)))
+
 (defn verify-2fa
   "Verifies the second factor for whoever the session's marker names, then logs them in. A marker
    whose password changed since its password step counts as none.
 
    The `email` argument is ignored. The page still sends it and the marker decides who is verified."
   [session _email code]
-  (let [{:keys [user-email] :as pending} (session/pending-user session (clock/now))]
-    (if (or (nil? pending) (password-changed? pending))
-      (data-response "Not authenticated" {:status 401})
-      (check-code pending code
-                  (fn [user]
-                    ;; Cleared here, not at the password step, so a password alone can't lift the lockout.
-                    (throttle/forgive! [:password (normalize-email user-email)])
-                    (successful-login user session))))))
+  (if-let [{:keys [user-email] :as pending} (pending-login session)]
+    (check-code pending code
+                (fn [user]
+                  ;; Cleared here, not at the password step, so a password alone can't lift the lockout.
+                  (throttle/forgive! [:password (normalize-email user-email)])
+                  (successful-login user session)))
+    (data-response "Not authenticated" {:status 401})))
 
 ^:rct/test
 (comment
@@ -570,6 +605,42 @@
               "user@pyr.dev"
               "123456")
   ;=>> {:status 403 :body "\"Invalid code\""}
+  )
+
+(defn send-2fa-code
+  "Mails a code to whoever the session names: the login its marker awaits a mailed code from, or else
+   its logged-in user. It takes no address, so nobody else can be mailed one. An ended login is told
+   so here, since the gate leaves a :token route's session unread."
+  [session]
+  (let [{:keys [user-id user-email]} (pending-login session)]
+    (cond
+      (and user-id (= :email (owed-second-factor user-id)))
+      (code-mailed user-email)
+
+      (session/live? session)
+      (code-mailed (:user-email session))
+
+      (session/ended? session)
+      (session-ended/refusal)
+
+      :else
+      (data-response "Not authenticated" {:status 401}))))
+
+^:rct/test
+(comment
+  ;; A session that names nobody is mailed nothing.
+  (mapv #(:status (send-2fa-code %)) [nil {}])
+  ;=> [401 401]
+
+  ;; The code a waiting login asks for is the one that finishes it.
+  (let [printed (atom "")
+        marked  (session/awaiting-2fa {} {:user_id 23 :user_email "email-2fa@pyr.dev"}
+                                      (last-password-set-ms 23) (clock/now))
+        asked   (with-redefs [email/send-2fa-code (fn [to] (reset! printed (with-out-str (email/mock-send-2fa-code to))))]
+                  (send-2fa-code marked))
+        code    (second (re-find #"2FA CODE for .* : (\d+)" @printed))]
+    [(:status asked) (:status (verify-2fa marked "email-2fa@pyr.dev" code))])
+  ;=> [200 200]
   )
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -660,7 +731,7 @@
         verified
         (data-response "TOTP is already verified" {:status 400})
 
-        (not (totp/validate-totp-code secret code))
+        (not (spend-authenticator-code! user-id secret code))
         (data-response "Invalid verification code" {:status 400})
 
         :else
@@ -747,7 +818,7 @@
         (not verified)
         (data-response "TOTP is not enabled for this account" {:status 400})
 
-        (not (or (totp/validate-totp-code secret code)
+        (not (or (spend-authenticator-code! user-id secret code)
                  (sql-primitive (call-sql "use_backup_code" {:log? false} user-id code))))
         (data-response "Invalid code" {:status 403})
 
@@ -782,8 +853,9 @@
         valid-code (str (totp/get-current-totp-code secret))
         response (regenerate-backup-codes {:user-id user-id} valid-code)]
     (when (= 200 (:status response))
-      (seq? (:backup-codes (read-string (:body response)))))))
-  ;=> true
+      (count (:backup-codes (read-string (:body response))))))
+  ;=> 10
+  )
 
 (defn enable-email-2fa
   "Enables email-based 2FA after verifying the provided code."
@@ -848,7 +920,7 @@
         (not verified)
         (data-response "TOTP is not enabled for this account" {:status 400})
 
-        (not (or (totp/validate-totp-code secret code)
+        (not (or (spend-authenticator-code! user-id secret code)
                  (sql-primitive (call-sql "use_backup_code" {:log? false} user-id code))))
         (data-response "Invalid code" {:status 403})
 
@@ -876,10 +948,14 @@
 
   ;; Test successful removal
   (let [user-id 24
+        _ (call-sql "delete_totp_setup" user-id)
+        _ (call-sql "create_totp_setup" user-id "JBSWY3DPEHPK3PXP")
+        _ (call-sql "mark_totp_verified" user-id)
         secret (:secret (first (call-sql "get_totp_setup" user-id)))
         valid-code (str (totp/get-current-totp-code secret))]
-    (remove-totp {:user-id user-id} valid-code)))
-  ;=>> {:status 200, :body "{:message \"Two-factor authentication has been disabled\"}"}
+    (remove-totp {:user-id user-id} valid-code))
+  ;=>> {:status 200, :body "{:message \"Two-Factor authentication has been disabled\"}"}
+  )
 
 
 
