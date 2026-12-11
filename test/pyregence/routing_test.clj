@@ -5,18 +5,6 @@
    [pyregence.routing    :refer [routes]]
    [triangulum.config    :as    config]))
 
-;; -----------------------------------------------------------------------------
-;; Org member-management gate (PYR1-1547)
-;; -----------------------------------------------------------------------------
-;;
-;; Managing org members is intentionally a paid capability: every real
-;; organization is on a paid tier (Pro or Enterprise), and tier1/free is
-;; reserved for individual members who don't belong to an org. These routes are
-;; therefore gated on `#{:organization-admin :tier2-pro :token}`, evaluated with
-;; AND semantics - the caller must be an accepted org-admin AND on a paid
-;; (>= <tier>) tier AND present a valid token. Super-admins and account
-;; managers bypass the tier check.
-
 (def ^:private member-management-routes
   [[:post "/clj/get-org-member-users"]
    [:post "/clj/add-org-users"]
