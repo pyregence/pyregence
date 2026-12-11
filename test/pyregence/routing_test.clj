@@ -38,7 +38,7 @@
 
 (deftest member-management-gate-behaviour
   (with-redefs [config/get-config (fn [& _] valid-token)]
-    (testing "org-admin on a paid tier (Pro) passes"
+    (testing "org-admin on a paid tier passes"
       (is (true? (handlers/route-authenticator
                   (request {:role "organization_admin" :membership "accepted"
                             :tier "small_utility" :token valid-token})
