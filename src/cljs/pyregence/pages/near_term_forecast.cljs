@@ -596,13 +596,20 @@
 ;; Point Information Functions
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defn- remove-source-fid
+  [json-res]
+  (-> (js->clj json-res :keywordize-keys true)
+      (update-in [:features 0 :properties] dissoc :source_fid)
+      clj->js))
+
 (defn- process-timeline-point-info!
   "Resets the !/last-clicked-info atom according the the JSON resulting from a
    call to GetFeatureInfo. Note that layers with multiple columns per layer
    have multiple values that you can use for point information, thus they need
    to be parsed differently."
   [json-res]
-  (let [features (u-misc/try-js-aget json-res "features")]
+  (let [json-res (remove-source-fid json-res)
+        features (u-misc/try-js-aget json-res "features")]
     (if (empty? features)
       (reset! !/last-clicked-info [])
       (let [multi-column-info? (some-> features
