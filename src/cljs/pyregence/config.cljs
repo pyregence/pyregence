@@ -218,6 +218,10 @@
   #{:nbm :hrrr :rrfs :hrdps :rdps :gdps :hybrid :hybrid-canada :gfs0p125 :gfs0p25 :cansac-wrf :rtma-ru
     :ecmwf :nve :cffdrs})
 
+(def ^:private psps-weather-models
+  "All PSPS zonal weather models. ELMFIRE's fire quantities are disabled-for these."
+  #{:r :rr :g1 :g2 :b :n :e :adswrf :c :y :hd :rd :gd :yc})
+
 (def ^:private non-cffdrs-weather-models
   "All non-CFFDRS weather models. The CFFDRS-only Weather Parameters are
    disabled-for these so they can only be selected with the CFFDRS model."
@@ -1064,12 +1068,22 @@
                                                                [:br]
                                                                [:strong "Power Line Ignition Rate"]
                                                                " - Estimated power line ignition rate in ignitions per line-mile per hour."
+                                                               [:br]
+                                                               [:br]
                                                                [:strong "Fosberg Fire Weather Index (FFWI)"]
                                                                " - A fuel-independent measure of potential spread rate based on wind speed, relative humidity, and temperature."
                                                                [:br]
                                                                [:br]
                                                                [:strong "Firebrand Ignition Probability"]
-                                                               " - An estimate of the probability that a burning ember could ignite a receptive fuel bed based on its temperature and moisture content."]
+                                                               " - An estimate of the probability that a burning ember could ignite a receptive fuel bed based on its temperature and moisture content."
+                                                               [:br]
+                                                               [:br]
+                                                               [:strong "Hot-Dry-Windy Index"]
+                                                               " - A measure of how hot, dry, and windy the lower atmosphere is, which are the conditions that make wildfires hard to manage."
+                                                               [:br]
+                                                               [:br]
+                                                               [:strong "Vapor Pressure Deficit"]
+                                                               " - The difference between how much moisture the air can hold and how much it holds. Higher values dry fuels faster."]
                                                               [:div {:style {:margin-top 10}}
                                                                [:hr]
                                                                [:strong "Note"]
@@ -1077,16 +1091,16 @@
                                                  :options    (array-map
                                                               :str   {:opt-label    "Impacted structures"
                                                                       :units        "Structures"
-                                                                      :disabled-for #{:r :g1 :g2 :b}}
+                                                                      :disabled-for psps-weather-models}
                                                               :area  {:opt-label    "Fire area"
                                                                       :units        "Acres"
-                                                                      :disabled-for #{:r :g1 :g2 :b}}
+                                                                      :disabled-for psps-weather-models}
                                                               :vol   {:opt-label    "Fire volume"
                                                                       :units        "Acre-ft"
-                                                                      :disabled-for #{:r :g1 :g2 :b}}
+                                                                      :disabled-for psps-weather-models}
                                                               :pligr {:opt-label    "Power line ignition rate"
                                                                       :units        "Ignitions/line-mi/hr"
-                                                                      :disabled-for #{:r :g1 :g2 :b}}
+                                                                      :disabled-for psps-weather-models}
                                                               :ws    {:opt-label    "Sustained wind speed"
                                                                       :units        "mph"
                                                                       :disabled-for #{:m}}
@@ -1107,6 +1121,12 @@
                                                                       :disabled-for #{:m}}
                                                               :pign  {:opt-label    "Firebrand ignition probability"
                                                                       :units        "%"
+                                                                      :disabled-for #{:m}}
+                                                              :hdw   {:opt-label    "Hot-Dry-Windy Index"
+                                                                      :units        ""
+                                                                      :disabled-for #{:m}}
+                                                              :vpd   {:opt-label    "Vapor pressure deficit"
+                                                                      :units        "hPa"
                                                                       :disabled-for #{:m}})}
                                     :statistic  {:opt-label      "Statistic"
                                                  :hover-text     "Options are minimum, mean, or maximum."
@@ -1140,12 +1160,63 @@
                                                               [:br]
                                                               [:br]
                                                               [:strong "NBM"]
-                                                              " - National Blend of Models at 2.5 km to 11 days."]
-                                                 :options    {:m  {:opt-label "ELMFIRE"}
-                                                              :r  {:opt-label "HRRR"}
-                                                              :g1 {:opt-label "GFS 0.125\u00B0"}
-                                                              :g2 {:opt-label "GFS 0.250\u00B0"}
-                                                              :b  {:opt-label "NBM"}}}
+                                                              " - National Blend of Models at 2.5 km to 11 days."
+                                                              [:br]
+                                                              [:br]
+                                                              [:strong "ECMWF"]
+                                                              " - European Centre for Medium-Range Weather Forecasts model."
+                                                              [:br]
+                                                              [:br]
+                                                              [:strong "ADSWRF"]
+                                                              " - Forecast derived from the ECMWF model."
+                                                              [:br]
+                                                              [:br]
+                                                              [:strong "CANSAC WRF"]
+                                                              " - California and Nevada Smoke and Air Committee (CANSAC) Weather Research and Forecasting (WRF) forecast model from Desert Research Institute."
+                                                              [:br]
+                                                              [:br]
+                                                              [:strong "Hybrid"]
+                                                              " - Blend of HRRR, RRFS, and GFS 0.125\u00B0 to 8 days."
+                                                              [:br]
+                                                              [:br]
+                                                              [:strong "RRFS"]
+                                                              " - Rapid Refresh Forecast System at 3 km to 84 hours."
+                                                              [:br]
+                                                              [:br]
+                                                              [:strong "NDFD"]
+                                                              " - National Digital Forecast Database from the National Weather Service."
+                                                              [:br]
+                                                              [:br]
+                                                              [:strong "HRDPS"]
+                                                              " - Canadian High Resolution Deterministic Prediction System at 2.5 km to 48 hours."
+                                                              [:br]
+                                                              [:br]
+                                                              [:strong "RDPS"]
+                                                              " - Canada Regional Deterministic Prediction System at 10 km to 84 hours."
+                                                              [:br]
+                                                              [:br]
+                                                              [:strong "GDPS"]
+                                                              " - Canadian Global Deterministic Predictive System at 15 km to 10 days."
+                                                              [:br]
+                                                              [:br]
+                                                              [:strong "Hybrid Canada"]
+                                                              " - Blend of HRDPS, RDPS, and GDPS to 8 days."]
+                                                 :options    (array-map
+                                                              :m      {:opt-label "ELMFIRE"}
+                                                              :r      {:opt-label "HRRR"}
+                                                              :rr     {:opt-label "RRFS"}
+                                                              :g1     {:opt-label "GFS 0.125\u00B0"}
+                                                              :g2     {:opt-label "GFS 0.250\u00B0"}
+                                                              :b      {:opt-label "NBM"}
+                                                              :n      {:opt-label "NDFD"}
+                                                              :e      {:opt-label "ECMWF"}
+                                                              :adswrf {:opt-label "ADSWRF"}
+                                                              :c      {:opt-label "CANSAC WRF"}
+                                                              :y      {:opt-label "Hybrid"}
+                                                              :hd     {:opt-label "HRDPS"}
+                                                              :rd     {:opt-label "RDPS"}
+                                                              :gd     {:opt-label "GDPS"}
+                                                              :yc     {:opt-label "Hybrid Canada"})}
                                     :utility    {:opt-label  "Utility Company"
                                                  :hover-text "The utility company associated with the displayed zonal statistics."
                                                  :options    {:loading {:opt-label "Loading..."}}}
