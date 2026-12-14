@@ -1879,30 +1879,10 @@
        "&LAYER=" layer
        "&STYLE=" (or style "")))
 
-(def all-psps-columns
-  "A list of all PSPS column names. To be used as the input to the propertyName
-   parameter for GetFeatureInfo in order to filter out extra info."
-  (str/join ","
-            ["b_ffwi_a" "b_ffwi_h" "b_ffwi_l" "b_pign_a" "b_pign_h" "b_pign_l"
-             "b_rh_a" "b_rh_h" "b_rh_l" "b_tmpf_a" "b_tmpf_h" "b_tmpf_l" "b_wd_a"
-             "b_wd_h" "b_wd_l" "b_wg_a" "b_wg_h" "b_wg_l" "b_ws_a" "b_ws_h" "b_ws_l"
-             "g1_ffwi_a" "g1_ffwi_h" "g1_ffwi_l" "g1_pign_a" "g1_pign_h" "g1_pign_l"
-             "g1_rh_a" "g1_rh_h" "g1_rh_l" "g1_tmpf_a" "g1_tmpf_h" "g1_tmpf_l"
-             "g1_wd_a" "g1_wd_h" "g1_wd_l" "g1_wg_a" "g1_wg_h" "g1_wg_l" "g1_ws_a"
-             "g1_ws_h" "g1_ws_l" "g2_ffwi_a" "g2_ffwi_h" "g2_ffwi_l" "g2_pign_a"
-             "g2_pign_h" "g2_pign_l" "g2_rh_a" "g2_rh_h" "g2_rh_l" "g2_tmpf_a"
-             "g2_tmpf_h" "g2_tmpf_l" "g2_wd_a" "g2_wd_h" "g2_wd_l" "g2_wg_a"
-             "g2_wg_h" "g2_wg_l" "g2_ws_a" "g2_ws_h" "g2_ws_l"
-             "m_area_a" "m_area_h" "m_area_l" "m_pligr_a" "m_pligr_h" "m_pligr_l"
-             "m_str_a" "m_str_h" "m_str_l" "m_vol_a" "m_vol_h" "m_vol_l"
-             "r_ffwi_a" "r_ffwi_h"
-             "r_ffwi_l" "r_pign_a" "r_pign_h" "r_pign_l" "r_rh_a" "r_rh_h"
-             "r_rh_l" "r_tmpf_a" "r_tmpf_h" "r_tmpf_l" "r_wd_a" "r_wd_h"
-             "r_wd_l" "r_wg_a" "r_wg_h" "r_wg_l" "r_ws_a" "r_ws_h" "r_ws_l"]))
-
 (defn point-info-url
-  "Generates a URL for the point information."
-  [layer-group bbox feature-count geoserver-key & [properties]]
+  "Generates a URL for the point information. `property` limits the answer to one
+   column; GeoServer refuses the whole request when the layer lacks it."
+  [layer-group bbox feature-count geoserver-key & [property]]
   (str (wms-url geoserver-key)
        "?SERVICE=WMS"
        "&EXCEPTIONS=application/json"
@@ -1920,8 +1900,8 @@
        "&CRS=EPSG:3857"
        "&STYLES="
        "&BBOX=" bbox
-       (when properties
-         (str "&propertyName=" properties))))
+       (when property
+         (str "&propertyName=" property))))
 
 (defn point-time-series-url
   "Generates an ncWMS GetTimeSeries URL, which returns every timestep of an
@@ -1964,7 +1944,10 @@
         "&TILECOL={x}&TILEROW={y}"))
 
   ([layer geoserver-key style layer-time]
-   (if (feature-enabled? :image-mosaic-gwc)
+   (if (and (feature-enabled? :image-mosaic-gwc)
+            ;; The tile cache has no ENV parameter filter, so it cannot tell
+            ;; one `env` from another.
+            (not (str/includes? (str style) "&env=")))
      (str (mvt-url geoserver-key)
           "?REQUEST=GetTile"
           "&SERVICE=WMTS"
