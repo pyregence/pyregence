@@ -1944,10 +1944,7 @@
         "&TILECOL={x}&TILEROW={y}"))
 
   ([layer geoserver-key style layer-time]
-   (if (and (feature-enabled? :image-mosaic-gwc)
-            ;; The tile cache has no ENV parameter filter, so it cannot tell
-            ;; one `env` from another.
-            (not (str/includes? (str style) "&env=")))
+   (if (feature-enabled? :image-mosaic-gwc)
      (str (mvt-url geoserver-key)
           "?REQUEST=GetTile"
           "&SERVICE=WMTS"
