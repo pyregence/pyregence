@@ -609,15 +609,15 @@
             ;; Vector layers can carry extra columns (some risk layers send
             ;; source_fid and assigned_cases before val), so read the band by
             ;; name; a raster answers with its only band.
-            band-extraction-fn (fn [pi-layer]
-                                 (let [properties (u-misc/try-js-aget pi-layer "properties")]
+            band-extraction-fn (fn [feature]
+                                 (let [properties (u-misc/try-js-aget feature "properties")]
                                    (if psps-column
                                      (u-misc/try-js-aget properties psps-column)
                                      (or (u-misc/try-js-aget properties "val")
                                          (first (js/Object.values properties))))))
-            feature-info       (map (fn [pi-layer]
-                                      {:band   (band-extraction-fn pi-layer)
-                                       :vec-id (some-> pi-layer
+            feature-info       (map (fn [feature]
+                                      {:band   (band-extraction-fn feature)
+                                       :vec-id (some-> feature
                                                        (u-misc/try-js-aget "id")
                                                        (str/split #"\.")
                                                        (peek))})
@@ -626,10 +626,10 @@
             vec-id-max         (key (apply max-key val vec-id-counts))]
         (reset! !/last-clicked-info
                 (->> feature-info
-                     (filter (fn [pi-layer] (= (:vec-id pi-layer) vec-id-max)))
-                     (mapv (fn [{:keys [sim-time hour]} pi-layer]
+                     (filter (fn [info] (= (:vec-id info) vec-id-max)))
+                     (mapv (fn [{:keys [sim-time hour]} info]
                              (let [js-time (u-time/js-date-from-string sim-time)]
-                               (assoc pi-layer
+                               (assoc info
                                       :js-time js-time
                                       :date    (u-time/get-date-from-js js-time @!/show-utc?)
                                       :time    (u-time/get-time-from-js js-time @!/show-utc?)
