@@ -596,42 +596,76 @@
 ;; Point Information Functions
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defn- feature-band
+  "Return the band value in one GetFeatureInfo feature's JS `properties`.
+
+  Without `column`, read `val`: vector layers can carry other columns before
+  it (some risk layers send `source_fid` and `assigned_cases`). A raster
+  has no `val` and answers with its only band. With `column`, read that
+  column, as PSPS zonal layers answer with every forecast column."
+  ([properties]
+   (if (.hasOwnProperty properties "val")
+     (u-misc/try-js-aget properties "val")
+     (first (js/Object.values properties))))
+  ([column properties]
+   (u-misc/try-js-aget properties column)))
+
+(comment
+  ;; Real properties from the dev GeoServers on 2026-12-15, one per shape.
+  ;; Evaluate in a figwheel cljs REPL: `bb test` can't load this namespace.
+
+  ;; Plain vector: fire-risk-forecast_<org>_20261214_06:elmfire_landfire_impacted-structures
+  (feature-band #js {"val" -1}) ;=> -1
+
+  ;; Vector with extra columns: fire-risk-forecast_<org>_20261215_06:elmfire_landfire_impacted-structures
+  (feature-band #js {"source_fid" 28042 "assigned_cases" 3 "val" 13.33}) ;=> 13.33
+
+  ;; Raster: fire-weather-forecast_nfdrs-variable_20261215_06:erc
+  (feature-band #js {"GRAY_INDEX" 12.72}) ;=> 12.72
+
+  ;; RGB raster: fire-detections_goes-16:goes16-rgb_20261005_225617
+  (feature-band #js {"RED_BAND" 42 "GREEN_BAND" 61 "BLUE_BAND" 78}) ;=> 42
+
+  ;; Vector without val: match-drop-forecast_az-marsh-2-pr17-12min_20261213_211600:pyretec_landfire_combined_isochrones_...
+  (feature-band #js {"FID" 0}) ;=> 0
+
+  ;; PSPS zonal: psps-zonal_<org>_20261214_06:deenergization-zones
+  (feature-band "b_ffwi_a" #js {"zone" "Zone 01" "b_ffwi_a" -9999}) ;=> -9999
+  )
+
 (defn- process-timeline-point-info!
-  "Resets the !/last-clicked-info atom according the the JSON resulting from a
-   call to GetFeatureInfo. Note that layers with multiple columns per layer
-   have multiple values that you can use for point information, thus they need
-   to be parsed differently."
+  "Reset `!/last-clicked-info` to the time series in `json-res`, the
+  GetFeatureInfo answer for a layer group, or to `[]` when the click hit nothing.
+
+  The answer has one feature per timestep, and per line or zone on vector
+  layers. Read each value with `feature-band`, keep the line or zone with the
+  most timesteps, and pair its values with `@!/param-layers` for their times."
   [json-res]
   (let [features (u-misc/try-js-aget json-res "features")]
     (if (empty? features)
       (reset! !/last-clicked-info [])
-      (let [multi-column-info? (some-> features
-                                       (u-misc/try-js-aget 0 "properties")
-                                       (js/Object.keys)
-                                       (.-length)
-                                       (> 1))
-            band-extraction-fn (fn [pi-layer]
-                                 (if multi-column-info?
-                                   (some->> (get-psps-column-name)
-                                            (u-misc/try-js-aget pi-layer "properties"))
-                                   (some->> (u-misc/try-js-aget  pi-layer "properties")
-                                            (js/Object.values)
-                                            (first))))
-            feature-info       (map (fn [pi-layer]
-                                      {:band   (band-extraction-fn pi-layer)
-                                       :vec-id (some-> pi-layer
-                                                       (u-misc/try-js-aget "id")
-                                                       (str/split #"\.")
-                                                       (peek))})
-                                    features)
-            vec-id-counts      (frequencies (map :vec-id feature-info))
-            vec-id-max         (key (apply max-key val vec-id-counts))]
+      (let [psps-column   (get-psps-column-name)
+            feature-info  (map (fn [feature]
+                                 (let [properties (u-misc/try-js-aget feature "properties")]
+                                   {:band   (if psps-column
+                                              (feature-band psps-column properties)
+                                              (feature-band properties))
+                                    ;; `:vec-id` is the line or zone id, the same in every timestep:
+                                    ;; "elmfire_landfire_impacted-structures_20261215_120000.249667" -> "249667"
+                                    :vec-id (some-> feature
+                                                    (u-misc/try-js-aget "id")
+                                                    (str/split #"\.")
+                                                    (peek))}))
+                               features)
+            vec-id-counts (frequencies (map :vec-id feature-info))
+            ;; A click can hit several lines or zones: keep the one with the most timesteps.
+            vec-id-max    (key (apply max-key val vec-id-counts))]
         (reset! !/last-clicked-info
                 (->> feature-info
-                     (filter (fn [pi-layer] (= (:vec-id pi-layer) vec-id-max)))
-                     (mapv (fn [{:keys [sim-time hour]} pi-layer]
+                     (filter (fn [info] (= (:vec-id info) vec-id-max)))
+                     (mapv (fn [{:keys [sim-time hour]} info]
                              (let [js-time (u-time/js-date-from-string sim-time)]
-                               (assoc pi-layer
+                               (assoc info
                                       :js-time js-time
                                       :date    (u-time/get-date-from-js js-time @!/show-utc?)
                                       :time    (u-time/get-time-from-js js-time @!/show-utc?)
@@ -651,7 +685,6 @@
                                             (u-misc/try-js-aget "properties")
                                             (js/Object.values)
                                             (first)))))))
-
 
 (defn- mosaic-point-entry
   "Builds one series entry from the timestep we asked for, rather than from a
@@ -999,7 +1032,7 @@
                          (:active-fires fire-names))
               ;; Add in match drop names if the user has any completed match drops
               (cond->
-                (seq (:match-drops fire-names))
+               (seq (:match-drops fire-names))
                 (-> (update-in [:active-fire :params :match-drop-name :options]
                                merge
                                (:match-drops fire-names))
@@ -1020,7 +1053,7 @@
                                 (organizations/all user-psps-orgs-list)))
               (cond->
                (or
-                 (#{"small_utility" "mid_range_utility" "enterprise"} subscription-tier)
+                (#{"small_utility" "mid_range_utility" "enterprise"} subscription-tier)
                 (#{"super_admin" "account_manager"} user-role))
                 (as-> m
                       (reduce
