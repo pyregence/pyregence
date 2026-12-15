@@ -648,12 +648,14 @@
                                    {:band   (if psps-column
                                               (feature-band psps-column properties)
                                               (feature-band properties))
+                                    ;; "elmfire_landfire_impacted-structures_20261215_120000.249667" -> "249667"
                                     :vec-id (some-> feature
                                                     (u-misc/try-js-aget "id")
                                                     (str/split #"\.")
                                                     (peek))}))
                                features)
             vec-id-counts (frequencies (map :vec-id feature-info))
+            ;; A click can hit several line segments: keep the one with the most timesteps.
             vec-id-max    (key (apply max-key val vec-id-counts))]
         (reset! !/last-clicked-info
                 (->> feature-info
