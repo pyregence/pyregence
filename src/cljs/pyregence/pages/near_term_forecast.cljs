@@ -596,34 +596,25 @@
 ;; Point Information Functions
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defn- remove-source-fid
-  [json-res]
-  (-> (js->clj json-res :keywordize-keys true)
-      (update-in [:features 0 :properties] dissoc :source_fid)
-      clj->js))
-
 (defn- process-timeline-point-info!
   "Resets the !/last-clicked-info atom according the the JSON resulting from a
    call to GetFeatureInfo. Note that layers with multiple columns per layer
    have multiple values that you can use for point information, thus they need
    to be parsed differently."
   [json-res]
-  (let [json-res (remove-source-fid json-res)
-        features (u-misc/try-js-aget json-res "features")]
+  (let [features (u-misc/try-js-aget json-res "features")]
     (if (empty? features)
       (reset! !/last-clicked-info [])
-      (let [multi-column-info? (some-> features
-                                       (u-misc/try-js-aget 0 "properties")
-                                       (js/Object.keys)
-                                       (.-length)
-                                       (> 1))
+      (let [psps-column        (get-psps-column-name)
+            ;; Vector layers can carry extra columns (some risk layers send
+            ;; source_fid and assigned_cases before val), so read the band by
+            ;; name; a raster answers with its only band.
             band-extraction-fn (fn [pi-layer]
-                                 (if multi-column-info?
-                                   (some->> (get-psps-column-name)
-                                            (u-misc/try-js-aget pi-layer "properties"))
-                                   (some->> (u-misc/try-js-aget  pi-layer "properties")
-                                            (js/Object.values)
-                                            (first))))
+                                 (let [properties (u-misc/try-js-aget pi-layer "properties")]
+                                   (if psps-column
+                                     (u-misc/try-js-aget properties psps-column)
+                                     (or (u-misc/try-js-aget properties "val")
+                                         (first (js/Object.values properties))))))
             feature-info       (map (fn [pi-layer]
                                       {:band   (band-extraction-fn pi-layer)
                                        :vec-id (some-> pi-layer
