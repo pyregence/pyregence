@@ -634,10 +634,12 @@
   )
 
 (defn- process-timeline-point-info!
-  "Resets the !/last-clicked-info atom according the the JSON resulting from a
-   call to GetFeatureInfo. Note that layers with multiple columns per layer
-   have multiple values that you can use for point information, thus they need
-   to be parsed differently."
+  "Reset `!/last-clicked-info` to the time series in `json-res`, the
+  GetFeatureInfo answer for a layer group, or to `[]` when the click hit nothing.
+
+  The answer has one feature per timestep, and per line or zone on vector
+  layers. Read each value with `feature-band`, keep the line or zone with the
+  most timesteps, and pair its values with `@!/param-layers` for their times."
   [json-res]
   (let [features (u-misc/try-js-aget json-res "features")]
     (if (empty? features)
@@ -648,6 +650,7 @@
                                    {:band   (if psps-column
                                               (feature-band psps-column properties)
                                               (feature-band properties))
+                                    ;; `:vec-id` is the line or zone id, the same in every timestep:
                                     ;; "elmfire_landfire_impacted-structures_20261215_120000.249667" -> "249667"
                                     :vec-id (some-> feature
                                                     (u-misc/try-js-aget "id")
@@ -655,7 +658,7 @@
                                                     (peek))}))
                                features)
             vec-id-counts (frequencies (map :vec-id feature-info))
-            ;; A click can hit several line segments: keep the one with the most timesteps.
+            ;; A click can hit several lines or zones: keep the one with the most timesteps.
             vec-id-max    (key (apply max-key val vec-id-counts))]
         (reset! !/last-clicked-info
                 (->> feature-info
@@ -1029,7 +1032,7 @@
                          (:active-fires fire-names))
               ;; Add in match drop names if the user has any completed match drops
               (cond->
-                (seq (:match-drops fire-names))
+               (seq (:match-drops fire-names))
                 (-> (update-in [:active-fire :params :match-drop-name :options]
                                merge
                                (:match-drops fire-names))
@@ -1050,7 +1053,7 @@
                                 (organizations/all user-psps-orgs-list)))
               (cond->
                (or
-                 (#{"small_utility" "mid_range_utility" "enterprise"} subscription-tier)
+                (#{"small_utility" "mid_range_utility" "enterprise"} subscription-tier)
                 (#{"super_admin" "account_manager"} user-role))
                 (as-> m
                       (reduce
