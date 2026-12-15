@@ -596,6 +596,43 @@
 ;; Point Information Functions
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defn- feature-band
+  "Return the band value in one GetFeatureInfo feature's JS `properties`.
+
+  Without `column`, read `val`: vector layers can carry other columns before
+  it (some risk layers send `source_fid` and `assigned_cases`). A raster
+  has no `val` and answers with its only band. With `column`, read that
+  column, as PSPS zonal layers answer with every forecast column."
+  ([properties]
+   (if (.hasOwnProperty properties "val")
+     (u-misc/try-js-aget properties "val")
+     (first (js/Object.values properties))))
+  ([column properties]
+   (u-misc/try-js-aget properties column)))
+
+(comment
+  ;; Real properties from the dev GeoServers on 2026-12-15, one per shape.
+  ;; Evaluate in a figwheel cljs REPL: `bb test` can't load this namespace.
+
+  ;; Plain vector: fire-risk-forecast_<org>_20261214_06:elmfire_landfire_impacted-structures
+  (feature-band #js {"val" -1}) ;=> -1
+
+  ;; Vector with extra columns: fire-risk-forecast_<org>_20261215_06:elmfire_landfire_impacted-structures
+  (feature-band #js {"source_fid" 28042 "assigned_cases" 3 "val" 13.33}) ;=> 13.33
+
+  ;; Raster: fire-weather-forecast_nfdrs-variable_20261215_06:erc
+  (feature-band #js {"GRAY_INDEX" 12.72}) ;=> 12.72
+
+  ;; RGB raster: fire-detections_goes-16:goes16-rgb_20261005_225617
+  (feature-band #js {"RED_BAND" 42 "GREEN_BAND" 61 "BLUE_BAND" 78}) ;=> 42
+
+  ;; Vector without val: match-drop-forecast_az-marsh-2-pr17-12min_20261213_211600:pyretec_landfire_combined_isochrones_...
+  (feature-band #js {"FID" 0}) ;=> 0
+
+  ;; PSPS zonal: psps-zonal_<org>_20261214_06:deenergization-zones
+  (feature-band "b_ffwi_a" #js {"zone" "Zone 01" "b_ffwi_a" -9999}) ;=> -9999
+  )
+
 (defn- process-timeline-point-info!
   "Resets the !/last-clicked-info atom according the the JSON resulting from a
    call to GetFeatureInfo. Note that layers with multiple columns per layer
@@ -605,25 +642,19 @@
   (let [features (u-misc/try-js-aget json-res "features")]
     (if (empty? features)
       (reset! !/last-clicked-info [])
-      (let [psps-column        (get-psps-column-name)
-            ;; Vector layers can carry extra columns (some risk layers send
-            ;; source_fid and assigned_cases before val), so read the band by
-            ;; name; a raster answers with its only band.
-            band-extraction-fn (fn [feature]
+      (let [psps-column   (get-psps-column-name)
+            feature-info  (map (fn [feature]
                                  (let [properties (u-misc/try-js-aget feature "properties")]
-                                   (if psps-column
-                                     (u-misc/try-js-aget properties psps-column)
-                                     (or (u-misc/try-js-aget properties "val")
-                                         (first (js/Object.values properties))))))
-            feature-info       (map (fn [feature]
-                                      {:band   (band-extraction-fn feature)
-                                       :vec-id (some-> feature
-                                                       (u-misc/try-js-aget "id")
-                                                       (str/split #"\.")
-                                                       (peek))})
-                                    features)
-            vec-id-counts      (frequencies (map :vec-id feature-info))
-            vec-id-max         (key (apply max-key val vec-id-counts))]
+                                   {:band   (if psps-column
+                                              (feature-band psps-column properties)
+                                              (feature-band properties))
+                                    :vec-id (some-> feature
+                                                    (u-misc/try-js-aget "id")
+                                                    (str/split #"\.")
+                                                    (peek))}))
+                               features)
+            vec-id-counts (frequencies (map :vec-id feature-info))
+            vec-id-max    (key (apply max-key val vec-id-counts))]
         (reset! !/last-clicked-info
                 (->> feature-info
                      (filter (fn [info] (= (:vec-id info) vec-id-max)))
@@ -649,7 +680,6 @@
                                             (u-misc/try-js-aget "properties")
                                             (js/Object.values)
                                             (first)))))))
-
 
 (defn- mosaic-point-entry
   "Builds one series entry from the timestep we asked for, rather than from a
