@@ -569,10 +569,9 @@
 
 (defn- submit-match-drop-removal-job!
   "Requests a match-drop job from kubernetes"
-  [{:keys [endpoint auth]} {:keys [geosync-host geosync-port geoserver-workspace] :as _original-request}]
+  [{:keys [endpoint auth]} {:keys [geoserver-workspace] :as _original-request}]
   (let [request                            {:network   :remove-match-drop
-                                            :arguments {:geosync-host        geosync-host
-                                                        :geosync-port        geosync-port
+                                            :arguments {:env                 (get-md-config :sig3-env)
                                                         :geoserver-workspace geoserver-workspace}}
         api-url                            (format "%s/api/submit-job" endpoint)
         http-request                       {:body         (json/write-str request)
@@ -611,18 +610,16 @@
 
 (defn delete-match-drop!
   "Deletes the specified match drop from the DB and removes it from the GeoServer
-   via the 'remove' action passed to the GeoSync Microservice.
+   via sig3's :remove-match-drop network.
    Only the match drop's owner may delete it."
   [{:keys [user-id]} match-job-unique-id]
   (let [job (get-match-job-from-uuid! match-job-unique-id)]
     (if (and job (= user-id (:user-id job)))
       (let [match-job-id                          (:match-job-id job)
             sig3                                  (get-match-job-sig3 match-job-id (:model job))
-            {:keys [request geoserver-workspace]} (get-match-job-from-match-job-id! match-job-id)
-            geosync-host                          (:geosync-host request)
-            geosync-port                          (:geosync-port request)]
+            {:keys [request geoserver-workspace]} (get-match-job-from-match-job-id! match-job-id)]
         (if (layers-exist? :match-drop geoserver-workspace)
-          ;; If the specified workspace exists in the layer atom, we need to use GeoSync to remove the workspace from the GeoServer
+          ;; If the specified workspace exists in the layer atom, we need to use sig3 to remove the workspace from the GeoServer
           (try
             (-> (submit-match-drop-removal-job! sig3 request)
                 (poll-delete-match-drop-results-then-remove-from-db! sig3 match-job-id))
@@ -633,7 +630,7 @@
               (update-match-job! {:match-job-id match-job-id
                                   :md-status    1
                                   :message      (format "Something went wrong when trying to delete Match Drop #%s." match-job-id)})
-              (data-response (str "Connection to " geosync-host ":" geosync-port " failed.")
+              (data-response "Connection to sig3 failed."
                              {:status 500})))
           ;; Otherwise we can just remove the match drop from the database, it doesn't exist anywhere else (normally used for Match Drops that errored out)
           (do (log-str "Deleting Match Job #" match-job-id " from the database.")
