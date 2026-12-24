@@ -1,5 +1,6 @@
 (ns pyregence.match-drop-test
   (:require
+   [clojure.data.json :as json]
    [clojure.string :as str]
    [clojure.test :refer [deftest is testing]]
    [pyregence.match-drop :refer [calculate-transitions
@@ -420,6 +421,7 @@
     [:pyregence.match-drop/match-drop :sig3-target]        :corespeq
     [:pyregence.match-drop/match-drop :sig3-endpoints]     {:corespeq "https://corespeq.test"}
     [:pyregence.match-drop/match-drop :sig3-auth]          "corespeq-token"
+    [:pyregence.match-drop/match-drop :sig3-env]           "dev"
     [:pyregence.match-drop/match-drop :sig3-org-endpoints] {:pyregence-consortium {:url  "https://consortium.test"
                                                                                    :auth "consortium-token"}}
     nil))
@@ -467,8 +469,8 @@
            (sig3-post-for-org nil "standard")))))
 
 (defn- sig3-delete-post-for-consortium
-  "Deletes a pyregence-consortium `model` match drop and returns the URL and
-   sig-auth header of the remove-match-drop submit-job POST."
+  "Deletes a pyregence-consortium `model` match drop and returns the URL,
+   sig-auth header and arguments of the remove-match-drop submit-job POST."
   [model]
   (let [post     (atom nil)
         job-uuid #uuid "00000000-0000-0000-0000-0000000000ff"
@@ -477,7 +479,7 @@
                    :user_id             1
                    :model               model
                    :geoserver_workspace "match-drop-forecast_md-7_20260809_211500"
-                   :request             "{}"}]]
+                   :request             "{\"geoserver-workspace\": \"match-drop-forecast_md-7_20260809_211500\"}"}]]
     (with-redefs [triangulum.config/get-config sig3-tenant-config
 
                   triangulum.database/call-sql
@@ -491,8 +493,10 @@
                   pyregence.capabilities/layers-exist? (constantly true)
 
                   clj-http.client/post
-                  (fn [url {:keys [headers]}]
-                    (reset! post {:url url :auth (get headers "sig-auth")})
+                  (fn [url {:keys [headers body]}]
+                    (reset! post {:url       url
+                                  :auth      (get headers "sig-auth")
+                                  :arguments (:arguments (json/read-str body :key-fn keyword))})
                     (throw (ex-info "stop after the POST" {})))]
       (pyregence.match-drop/delete-match-drop! {:user-id 1} (str job-uuid))
       @post)))
@@ -500,12 +504,17 @@
 (deftest delete-follows-the-jobs-org
   (testing "removing a consortium Match Drop goes to the tenant that ran it"
     (is (= {:url "https://consortium.test/api/submit-job" :auth "consortium-token"}
-           (sig3-delete-post-for-consortium "standard")))))
+           (dissoc (sig3-delete-post-for-consortium "standard") :arguments)))))
 
 (deftest delete-of-consortium-cawfe-goes-to-corespeq
   (testing "removing a consortium CAWFE Match Drop goes to corespeq, where it ran"
     (is (= {:url "https://corespeq.test/api/submit-job" :auth "corespeq-token"}
-           (sig3-delete-post-for-consortium "cawfe")))))
+           (dissoc (sig3-delete-post-for-consortium "cawfe") :arguments)))))
+
+(deftest delete-names-the-env-to-remove-from
+  (testing "sig3 picks the bucket folder by :env, so a removal without it deletes nothing"
+    (is (= {:env "dev" :geoserver-workspace "match-drop-forecast_md-7_20260809_211500"}
+           (:arguments (sig3-delete-post-for-consortium "standard"))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Polling records finished models
