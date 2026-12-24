@@ -183,18 +183,18 @@
     [:<>
      [:div {:style {:display "flex" :flex-direction "column" :margin-top ".25rem"}}
       [:div {:style {:display "flex" :justify-content "space-between"}}
-       [:label "Optional Layers"]
+       [:label "Reference Layers"]
        [tool-tip-wrapper
         [:div {:style {:margin-bottom 0}}
          [:p "Check the boxes below to display additional layers. Options include:"
           [:br]
           [:br]
-          [:strong "Modeled perimeter"]
-          " - Modeled fire perimeter after 14 days of spread."
+          [:strong "14-day Modeled Fire Extent"]
+          " - The area a fire could cover after 14 days, based on the weather and fuel conditions in the simulation."
           [:br]
           [:br]
           [:strong "Transmission lines"]
-          " - From the DHS Homeland Infrastructure Foundation Level Dataset."
+          " - Shows high-voltage electric transmission lines (source: HIFLD). Use it to see how close modeled fires are to power infrastructure."
           [:br]
           [:br]
           [:strong "Structures"]
@@ -202,19 +202,19 @@
           [:br]
           [:br]
           [:strong "2026 fire perimeters"]
-          " - Current season fires to date."
+          " - Shows the outlines of wildfires that have burned this year."
           [:br]
           [:br]
           [:strong "VIIRS hotspots"]
-          " - Hot spots detected by the Visible Imaging Radiometer Suite sensor on the Terra and Aqua satellites - 375 m resolution."
+          " - Shows heat detected by satellite (about 375 m resolution) that may indicate an active fire. Dark orange is within the last 12 hours, yellow is 12 to 24 hours ago, and blue is more than 24 hours ago."
           [:br]
           [:br]
           [:strong "MODIS hotspots"]
-          " - Hot spots detected by the Moderate Resolution Imaging Spectroradiometer sensor on the Suomi NPP and NOAA-20 satellites."
+          " - Shows heat detected by satellite at a coarser resolution (about 1 km). Fewer details are visible than with VIIRS, and detections occur only when a satellite passes overhead. Dark orange is newest, yellow is earlier, and blue is oldest."
           [:br]
           [:br]
           [:strong "Live satellite (GOES-19)"]
-          " - Real time imagery from the GOES East satellite."]
+          " - Shows live satellite imagery, updated about every 10 minutes. Use it to see clouds, smoke, and approaching weather."]
          [:div {:style {:margin-top 10}}
           [:hr]
           [:strong "Note"]
@@ -352,7 +352,7 @@
               "base-map"
               [panel-dropdown
                "Base Map"
-               "Provided courtesy of Mapbox, we offer three map views. Select from the dropdown menu according to your preference."
+               "Change the map background. Choose Streets, Satellite Streets, Outdoors, Light, or Dark. Light and Dark make fire data easier to see, while Satellite shows real-world terrain. Provided courtesy of Mapbox."
                @*base-map
                (c/base-map-options)
                false
