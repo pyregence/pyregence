@@ -78,7 +78,7 @@
                                :right
                                [tool-button icon on-click]])
                   [[:share
-                    "Share current map"
+                    "Copy a link to this exact map view to share it."
                     #(do (set-message-box-content! {:title "Share Current Map"
                                                     :body  [share-inner-modal create-share-link]
                                                     :mode  :close})
@@ -92,11 +92,11 @@
                        (mb/toggle-dimensions! @!/terrain?)
                        (mb/ease-to! {:pitch (if @!/terrain? 45 0) :bearing 0}))]
                    [:my-location
-                    "Center on my location"
+                    "Zoom to your current location."
                     #(do (some-> js/navigator .-geolocation (.getCurrentPosition mb/set-center-my-location!))
                          (gtag-tool-clicked "center-on-my-location"))]
                    [:extent
-                    "Zoom to fit layer"
+                    "Zoom to fit current layer."
                     #(do (mb/zoom-to-extent! current-layer-extent current-layer)
                          (gtag-tool-clicked  "zoom-to-fit-layer"))]
                    [:zoom-in
