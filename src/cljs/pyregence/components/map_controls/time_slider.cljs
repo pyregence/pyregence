@@ -127,10 +127,11 @@
                      :margin      "0 1rem"}}
       [tool-tip-wrapper "Previous layer" :bottom
        [tool-button :previous-button #(cycle-layer! -1)]]
-      [tool-tip-wrapper (if @!/animate? "Pause animation" "Play animation") :bottom
+      [tool-tip-wrapper (if @!/animate? "Pause animation" "Plays the forecast as an animation, hour by hour.") :bottom
        [tool-button (if @!/animate? :pause-button :play-button) toggle-animation!]]
       [tool-tip-wrapper "Next layer" :bottom
        [tool-button :next-button #(cycle-layer! 1)]]]
+     ;; Need to add hover text tool-tip for the whole slider ala [tool-tip-wrapper "Drag to see how conditions or fire behavior change over the forecast period. Times are shown in [local time / UTC]." :bottom] but without button anchor.
 
      [:select {:value     (or @*speed 1)
                :style     ($/combine $/dropdown {:padding "0 0.5rem" :width "5rem"})
