@@ -206,11 +206,11 @@
           [:br]
           [:br]
           [:strong "VIIRS hotspots"]
-          " - Shows heat detected by satellite (about 375 m resolution) that may indicate an active fire. Dark orange is within the last 12 hours, yellow is 12 to 24 hours ago, and blue is more than 24 hours ago."
+          " - Shows heat detected by satellite (about 375 m resolution) that may indicate an active fire. Red is newest, orange is about 6 hours old, yellow is about 12 hours old, and older detections fade to blue over 7 days."
           [:br]
           [:br]
           [:strong "MODIS hotspots"]
-          " - Shows heat detected by satellite at a coarser resolution (about 1 km). Fewer details are visible than with VIIRS, and detections occur only when a satellite passes overhead. Dark orange is newest, yellow is earlier, and blue is oldest."
+          " - Shows heat detected by satellite at a coarser resolution (about 1 km). Fewer details are visible than with VIIRS, and detections occur only when a satellite passes overhead. Red is newest, orange is about 6 hours old, yellow is about 12 hours old, and older detections fade to blue over 7 days."
           [:br]
           [:br]
           [:strong "Live satellite (GOES-19)"]
