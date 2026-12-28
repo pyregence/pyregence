@@ -265,7 +265,7 @@
                   :geoserver-key :shasta
                   :underlays     (merge common-underlays near-term-forecast-underlays)
                   :time-slider?  false
-                  :hover-text    "Layers related to fuel and potential fire behavior."
+                  :hover-text    "See the vegetation and terrain that feed wildfires, including types of vegetation, tree cover, elevation, and slope. These are the landscape factors that shape how a fire behaves."
                   :params        {:layer      {:opt-label  "Layer"
                                                :hover-text [:p {:style {:margin-bottom "0"}}
                                                             "Geospatial surface and canopy fuel inputs, forecasted ember ignition probability and head fire spread rate & flame length."
@@ -469,7 +469,7 @@
                   :reverse-legend? true
                   :time-slider?    true
                   :always-utc?     true
-                  :hover-text      "Gridded weather forecasts from several operational weather models including key parameters that affect wildfire behavior."
+                  :hover-text      "See the weather conditions that affect wildfires, including temperature, humidity, wind, rain, and how dry the vegetation is. Compare forecast models to see how conditions may change over the coming days."
                   :params          {:band       {:opt-label      "Weather Parameter"
                                                  :default-option :rh
                                                  :hover-text [:p {:style {:margin-bottom "0"}}
@@ -745,34 +745,34 @@
                   :reverse-legend? true
                   :time-slider?    true
                   :always-utc?     true
-                  :hover-text      "5-day forecast of fire consequence maps. Every day over 500 million hypothetical fires are ignited across California to evaluate potential fire risk.\n"
-                  :params          {:output     {:opt-label  "Output"
+                  :hover-text      "See where a wildfire could start in the next 5 days and what it could affect. Explore how likely a fire is to burn an area, how large and intense it could get, and how many homes could be exposed.\n"
+                  :params          {:output     {:opt-label  "Fire Consequence Outputs"
                                                  :hover-text [:p {:style {:margin-bottom "0"}}
                                                               "Key fire spread model outputs based on modeling 6-hours of fire spread without fire suppression activities within 6 hours of time shown in time slider. Options include:"
                                                               [:br]
                                                               [:br]
                                                               [:strong "Relative Burn Probability"]
-                                                              " - Relative likelihood that an area is burned by fires that have not yet ignited within the next six hours of time shown in time slider."
+                                                              " - Shows which areas are more or less likely to be burned by a new fire in the next six hours. Green areas are least likely to burn, and red to dark red areas are most likely."
                                                               [:br]
                                                               [:br]
                                                               [:strong "Impacted Structures"]
-                                                              " - Approximate number of residential structures within fire perimeter for fires starting at specific location and time in the future."
+                                                              " - The approximate number of homes inside the fire's boundary if a fire started at this spot and time."
                                                               [:br]
                                                               [:br]
                                                               [:strong "Fire Area"]
-                                                              " - Modeled fire size in acres by ignition location and time of ignition."
+                                                              " - How many acres a fire could grow to in six hours if it started at this location and time."
                                                               [:br]
                                                               [:br]
                                                               [:strong "Fire Volume"]
-                                                              " - Modeled fire volume (fire area in acres multiplied by flame length in feet) by ignition location and time of ignition."
+                                                              " - A combined measure of fire size and intensity, calculated as acres burned multiplied by flame length. Higher values mean larger, more intense fires."
                                                               [:br]
                                                               [:br]
                                                               [:strong "Crown Fire Area"]
-                                                              " - Description coming soon!"
+                                                              " - The number of acres where flames could climb into the treetops. Crown fires spread faster, burn hotter, and are much harder to stop."
                                                               [:br]
                                                               [:br]
                                                               [:strong "Power Line Ignition Rate"]
-                                                              " - Estimated power line ignition rate in ignitions per line-mile per hour."]
+                                                              " - The estimated number of fires that could be sparked per mile of power line each hour, based on current weather and conditions."]
                                                  :options    (array-map
                                                               :times-burned    {:opt-label    "Relative burn probability"
                                                                                 :filter-set   #{"fire-risk-forecast" "times-burned"}
@@ -820,15 +820,15 @@
                                                                                 :disabled-for (conj all-utility-companies :all :tlines)})}
                                     :pattern    {:opt-label  "Ignition Pattern"
                                                  :hover-text [:p {:style {:margin-bottom "0"}}
-                                                              "Fires are ignited randomly across California at various times in the future so their impacts can be modeled. Patterns include:"
+                                                              "Choose where the simulated fires start. Each pattern tests a different kind of fire so you can see how risk changes."
                                                               [:br]
                                                               [:br]
                                                               [:strong "Human Caused"]
-                                                              " - Anthropogenic fires (fires from all causes except lightning)."
+                                                              " - Simulates fires started by people, such as equipment, vehicles, or campfires. Lightning is not included."
                                                               [:br]
                                                               [:br]
                                                               [:strong "Transmission Lines/Overhead Lines"]
-                                                              " - Fires ignited in close proximity to overhead electrical transmission lines."]
+                                                              " - Simulates fires starting near overhead power lines to show the potential risk and consequences for electric utilities."]
                                                  :options    {:all    {:opt-label    "All-cause fires"
                                                                        :auto-zoom?   true
                                                                        :filter       "all"
@@ -872,7 +872,7 @@
    :active-fire  {:opt-label       "Active Fires"
                   :underlays       (merge common-underlays
                                           near-term-forecast-underlays
-                                          {:isochrones {:opt-label        "Modeled perimeter"
+                                          {:isochrones {:opt-label        "Modeled fire extent"
                                                         :z-index          125
                                                         :filter-set       #{"isochrones"}
                                                         :dependent-inputs [:fire-name :burn-pct :fuel :model :model-init]
@@ -881,7 +881,7 @@
                   :block-info?     true
                   :reverse-legend? true
                   :time-slider?    true
-                  :hover-text      "14-day forecasts of active fires with burning areas established from satellite-based heat detection."
+                  :hover-text      "See where current wildfires could spread over the next 7 days. Compare several possible scenarios to see how fast a fire might move, how tall its flames could be, and whether it could reach the treetops."
                   ;; NOTE: array-map is used to preserve insertion order. With 9+ entries a
                   ;; map literal becomes an unordered hash-map, which would scramble the
                   ;; collapsible-panel render order of these params.

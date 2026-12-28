@@ -109,15 +109,20 @@
       [radio "Local" @!/show-utc? false select-time-zone! true]]
 
      [:div {:style ($/flex-col)}
-      [:input {:type      "range"
-               :min       "0"
-               :max       (dec (step-count))
-               :value     (min (dec (step-count)) (or @!/*layer-idx 0))
-               :style     {:width "12rem"}
-               :on-change #(let [was-animating? @!/animate?]
-                             (when was-animating? (stop-animation!))
-                             (select-layer! (u-dom/input-int-value %))
-                             (when was-animating? (start-animation!)))}]
+      [tool-tip-wrapper
+       (str "Drag to see how conditions or fire behavior change over the forecast period. Times are shown in "
+            (if @!/show-utc? "UTC" "local time")
+            ".")
+       :bottom
+       [:input {:type      "range"
+                :min       "0"
+                :max       (dec (step-count))
+                :value     (min (dec (step-count)) (or @!/*layer-idx 0))
+                :style     {:width "12rem"}
+                :on-change #(let [was-animating? @!/animate?]
+                              (when was-animating? (stop-animation!))
+                              (select-layer! (u-dom/input-int-value %))
+                              (when was-animating? (start-animation!)))}]]
       [:label (if (or @!/paused-for-buffer? @!/swapping?)
                 "Loading..."
                 layer-full-time)]]
@@ -127,7 +132,7 @@
                      :margin      "0 1rem"}}
       [tool-tip-wrapper "Previous layer" :bottom
        [tool-button :previous-button #(cycle-layer! -1)]]
-      [tool-tip-wrapper (if @!/animate? "Pause animation" "Play animation") :bottom
+      [tool-tip-wrapper (if @!/animate? "Pause animation" "Plays the forecast as an animation, hour by hour.") :bottom
        [tool-button (if @!/animate? :pause-button :play-button) toggle-animation!]]
       [tool-tip-wrapper "Next layer" :bottom
        [tool-button :next-button #(cycle-layer! 1)]]]
