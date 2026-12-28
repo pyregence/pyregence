@@ -881,14 +881,14 @@
                   :block-info?     true
                   :reverse-legend? true
                   :time-slider?    true
-                  :hover-text      "14-day forecasts of active fires with burning areas established from satellite-based heat detection."
+                  :hover-text      "See where current wildfires could spread over the next 7 days. Compare several possible scenarios to see how fast a fire might move, how tall its flames could be, and whether it could reach the treetops."
                   ;; NOTE: array-map is used to preserve insertion order. With 9+ entries a
                   ;; map literal becomes an unordered hash-map, which would scramble the
                   ;; collapsible-panel render order of these params.
                   :params          (array-map
                                     :fire-name       {:opt-label      "Fire Name"
                                                       :sort?          true
-                                                      :hover-text     "See where current wildfires could spread over the next 7 days. Compare several possible scenarios to see how fast a fire might move, how tall its flames could be, and whether it could reach the treetops."
+                                                      :hover-text     "Provides a list of active fires for which forecasts are available. To zoom to a specific fire, select it from the dropdown menu."
                                                       :default-option :active-fires
                                                       :resets         {:match-drop-name :none}
                                                       :options        {:none         {:opt-label "\u2014"
