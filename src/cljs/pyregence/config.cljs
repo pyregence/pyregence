@@ -752,7 +752,7 @@
                                                               [:br]
                                                               [:br]
                                                               [:strong "Relative Burn Probability"]
-                                                              " - Shows which areas are more or less likely to be burned by a new fire in the next six hours. Darker areas are relatively more likely to burn than lighter ones."
+                                                              " - Shows which areas are more or less likely to be burned by a new fire in the next six hours. Green areas are least likely to burn, and red to dark red areas are most likely."
                                                               [:br]
                                                               [:br]
                                                               [:strong "Impacted Structures"]
