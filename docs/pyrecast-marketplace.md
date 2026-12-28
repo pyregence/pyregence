@@ -15,7 +15,7 @@ Google reaches Pyrecast in two ways: it sends the customer's browser, and it pos
 Neither waits for the other, and they meet at the organization.
 
 ```mermaid
-flowchart LR
+flowchart TB
     G([Google Cloud Marketplace])-- "new customer" -->A(Sign-up);
     A-- "register or log in" -->B(Organization set-up);
     B-- "creates or links" -->O[("Organization<br>status and tier")];
@@ -64,11 +64,11 @@ Once the organization is set up, the events move its status along these arrows, 
 
 ```mermaid
 stateDiagram-v2
-    direction LR
+    direction TB
     [*] --> pending: organization set-up
     pending --> active: purchase active
-    active --> pending_cancellation: cancellation requested
-    pending_cancellation --> active: cancellation undone
+    active --> pending_cancellation: requested
+    pending_cancellation --> active: undone
     pending_cancellation --> cancelled
     active --> cancelled
     active --> suspended
