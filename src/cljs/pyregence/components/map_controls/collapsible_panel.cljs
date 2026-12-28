@@ -189,8 +189,8 @@
          [:p "Check the boxes below to display additional layers. Options include:"
           [:br]
           [:br]
-          [:strong "14-day Modeled Fire Extent"]
-          " - The area a fire could cover after 14 days, based on the weather and fuel conditions in the simulation."
+          [:strong "Modeled fire extent"]
+          " - The area a fire could cover by the end of the forecast, based on the weather and fuel conditions in the simulation."
           [:br]
           [:br]
           [:strong "Transmission lines"]
