@@ -35,10 +35,12 @@ Google sends the browser with a signed token (a JWT) that names the buying accou
 1. **Sign-up** (`marketplace/signup`, `/marketplace-signup`) checks the token and asks Google to approve the account.
    It then sends the customer to register, or to log in if Pyrecast already knows the Google user.
 2. **Organization set-up** (`marketplace/complete-signup!`) runs when a new customer finishes logging in, in the same browser and within 24 hours of arriving from Google.
-   A new organization starts as `pending`, on the free tier.
+   For someone new to Pyrecast, that is the click on the emailed confirmation link.
+   A new organization starts as `pending`, on the free tier, with the customer as its admin.
    A customer who already has an organization gets that one linked to the purchase, and it keeps its tier until the purchase is active.
    An organization that is already linked to another Marketplace account stays as it is.
-3. **Login from Google** (`authentication/marketplace-sso-login`, `/marketplace-login`) checks the token and logs a returning customer in, with no password.
+3. **Login from Google** (`authentication/marketplace-sso-login`, `/marketplace-login`) is for a returning customer, who clicks "Manage on provider" in Google's console.
+   It checks the token and logs the customer in, with no password.
    Two-factor authentication still applies, and a Google user that Pyrecast doesn't know gets the login page.
 
 ## Google's Events
