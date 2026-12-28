@@ -382,6 +382,7 @@ To check for vulerabilities in this project, use ~clojure -M:clj-watson scan -p 
 
 - [[file:docs/pyrecast-architecture.md][Pyrecast Architecture]]
 - [[file:docs/pyrecast-back-end.md][Pyrecast Back-End]]
+- [[file:docs/pyrecast-marketplace.md][Pyrecast on Google Cloud Marketplace]]
 
 ** License and Distribution
 
