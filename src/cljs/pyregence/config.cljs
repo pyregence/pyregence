@@ -872,7 +872,7 @@
    :active-fire  {:opt-label       "Active Fires"
                   :underlays       (merge common-underlays
                                           near-term-forecast-underlays
-                                          {:isochrones {:opt-label        "Modeled perimeter"
+                                          {:isochrones {:opt-label        "Modeled fire extent"
                                                         :z-index          125
                                                         :filter-set       #{"isochrones"}
                                                         :dependent-inputs [:fire-name :burn-pct :fuel :model :model-init]
