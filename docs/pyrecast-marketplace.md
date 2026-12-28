@@ -58,8 +58,26 @@ It only runs when `:enabled` is true.
 | `ENTITLEMENT_SUSPENDED` | Sets the status to `suspended` and moves the organization to the free tier until it is active again. Google's list of events doesn't have it yet. |
 | `ENTITLEMENT_DELETED`, `ACCOUNT_DELETED` | Once the account is found, removes the link to Google, sets the status to `none` and the tier to free. |
 
+Once the organization is set up, the events move its status along these arrows, by the rules in `organization_functions.sql`:
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> pending: organization set-up
+    pending --> active: purchase active
+    active --> pending_cancellation: cancellation requested
+    pending_cancellation --> active: cancellation undone
+    pending_cancellation --> cancelled
+    active --> cancelled
+    active --> suspended
+    pending_cancellation --> suspended
+    suspended --> active: active again
+    suspended --> cancelled
+```
+
+The two delete events work from any status and lead to `none`, and a plan change only applies while the status is `active`.
+
 A plan that is missing from `plan-id->tier` gets the free tier.
-Some events apply only from certain statuses, as `organization_functions.sql` shows.
 Most events that fail, for example an activation before the organization exists, are tried five times and then dropped with an error in the log.
 The remaining events are only logged.
 
