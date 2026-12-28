@@ -218,9 +218,9 @@
          [:div {:style {:margin-top 10}}
           [:hr]
           [:strong "Note"]
-          ": The optional layers do not contain any data that can be queried by the "
+          ": The reference layers do not contain any data that can be queried by the "
           [:strong "Point Information "]
-          "tool. Clicking on an area overlaid by an optional layer will display point information for the base layer beneath the point clicked and not for any selected optional layer(s)."]]
+          "tool. Clicking on an area overlaid by a reference layer will display point information for the base layer beneath the point clicked and not for any selected reference layer(s)."]]
         :left
         [:div {:style ($/combine ($/fixed-size "1rem")
                                  {:margin "0 .25rem 4px 0"
