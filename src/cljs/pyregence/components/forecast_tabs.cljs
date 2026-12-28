@@ -9,13 +9,13 @@
 ;; The duplication of code here with `config.cljs` is not ideal
 (def default-forecast-tabs
   {:fuels        {:opt-label  "Fuels"
-                  :hover-text "Layers related to fuel and potential fire behavior."}
+                  :hover-text "See the vegetation and terrain that feed wildfires, including types of vegetation, tree cover, elevation, and slope. These are the landscape factors that shape how a fire behaves."}
    :fire-weather {:opt-label  "Weather"
-                  :hover-text "Gridded weather forecasts from several US operational weather models including key parameters that affect wildfire behavior."}
+                  :hover-text "See the weather conditions that affect wildfires, including temperature, humidity, wind, rain, and how dry the vegetation is. Compare forecast models to see how conditions may change over the coming days."}
    :fire-risk    {:opt-label  "Risk"
-                  :hover-text "5-day forecast of fire consequence maps. Every day over 500 million hypothetical fires are ignited across California to evaluate potential fire risk.\n"}
+                  :hover-text "See where a wildfire could start in the next 5 days and what it could affect. Explore how likely a fire is to burn an area, how large and intense it could get, and how many homes could be exposed.\n"}
    :active-fire  {:opt-label  "Active Fires"
-                  :hover-text "14-day forecasts of active fires with burning areas established from satellite-based heat detection."}
+                  :hover-text "See where current wildfires could spread over the next 7 days. Compare several possible scenarios to see how fast a fire might move, how tall its flames could be, and whether it could reach the treetops."}
    :psps-zonal {:opt-label  "PSPS"
                 :hover-text "Public Safety Power Shutoffs (PSPS) zonal statistics."}})
 
