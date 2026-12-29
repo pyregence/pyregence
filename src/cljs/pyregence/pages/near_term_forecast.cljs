@@ -1111,13 +1111,20 @@
           fire-names                      (edn/read-string (:body (<! fire-names-chan)))
           active-fire-count               (count (:active-fires fire-names))
           options-config                  (cond-> options-config admin?
-                                                  (assoc-in [:active-fire
-                                                             :params
-                                                             :burn-pct
-                                                             :options
-                                                             :combined]
-                                                            {:opt-label "Combined"
-                                                             :filter    "combined"}))]
+                                                  (-> (assoc-in [:active-fire
+                                                                 :params
+                                                                 :burn-pct
+                                                                 :options
+                                                                 :combined]
+                                                                {:opt-label "Combined"
+                                                                 :filter    "combined"})
+                                                      (assoc-in [:active-fire
+                                                                 :params
+                                                                 :output
+                                                                 :options
+                                                                 :burn-probability
+                                                                 :hidden?]
+                                                                false)))]
       (reset! !/admin? (boolean admin?))
       (reset! !/match-drop-access? (:success (<! match-drop-access-chan)))
       (reset! !/active-fire-count active-fire-count)
