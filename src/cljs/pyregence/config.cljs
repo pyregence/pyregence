@@ -876,7 +876,7 @@
                                                         :z-index          125
                                                         :filter-set       #{"isochrones"}
                                                         :dependent-inputs [:fire-name :burn-pct :fuel :model :model-init]
-                                                        :disabled-for     #{:active-fires}
+                                                        :disabled-for     #{:active-fires :combined}
                                                         :geoserver-key    :trinity}})
                   :block-info?     true
                   :reverse-legend? true
@@ -911,7 +911,15 @@
                                                  :options    {:burned          {:opt-label       "Forecasted fire location"
                                                                                 :filter          "hours-since-burned"
                                                                                 :units           ""
+                                                                                :disabled-for    #{:combined}
                                                                                 :reverse-legend? false}
+                                                              ;; Second, so it is what choosing Combined switches Forecasted fire
+                                                              ;; location to. Shown only to admins, like Combined itself.
+                                                              :burn-probability {:opt-label   "Burn Probability"
+                                                                                :filter      "burn-probability"
+                                                                                :units       "%"
+                                                                                :hidden?     true
+                                                                                :enabled-for #{:combined}}
                                                               :crown-fire      {:opt-label       "Crown Fire"
                                                                                 :filter          "crown-fire"
                                                                                 :units           ""
