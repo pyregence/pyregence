@@ -46,7 +46,7 @@ Google sends the browser with a signed token (a JWT) that names the buying accou
 ## Google's Events
 
 The listener (`marketplace.pubsub`) asks the queue for new events about every 30 seconds by default, and `marketplace.handlers` acts on each one.
-It only runs when `:enabled` is true.
+It only runs when `:enabled` is true under `:pyregence.marketplace/config` in `config.edn`. The default is `false`.
 
 | Event | What Pyrecast does |
 | :--- | :--- |
@@ -78,9 +78,12 @@ stateDiagram-v2
 ```
 
 The two delete events work from any status and lead to `none`, and a plan change only applies while the status is `active`.
+A `cancelled` organization can't go back to `active`: a new purchase on the same Google account only activates after a delete event removes the link and the organization is set up again.
 
 A plan that is missing from `plan-id->tier` gets the free tier.
 Most events that fail, for example an activation before the organization exists, are tried five times and then dropped with an error in the log.
+If an activation is dropped because the customer registered too late, the purchase is active at Google but the new organization stays `pending` on the free tier, and Pyrecast does not retry it later.
+`ENTITLEMENT_CANCELLED` and `ENTITLEMENT_DELETED` are not retried when Pyrecast can't get the account from Google: they are dropped at once with a warning in the log, and the organization keeps its status and tier.
 The remaining events are only logged.
 
 ## Access by Tier
