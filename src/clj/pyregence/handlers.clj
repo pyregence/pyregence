@@ -77,16 +77,12 @@
 
 (def subscription-hierarchy
   (-> (make-hierarchy)
-      (derive :tier3-enterprise      :tier2-pro)
-      (derive :tier3-enterprise      :tier1-basic-paid)
-      (derive :tier3-enterprise      :tier1-free-registered)
-      (derive :tier2-pro             :tier1-basic-paid)
-      (derive :tier2-pro             :tier1-free-registered)
-      (derive :tier1-basic-paid      :tier1-free-registered)
-      (derive :tier1-free-registered :tier0-guest)))
+      (derive :enterprise           :mid-range-utility)
+      (derive :mid-range-utility    :small-utility)
+      (derive :small-utility  :community)))
 
 (defn- sql->kw
-  "Turns a SQL string like super_admin into :super-admin  or tier2_pro into :tier2-pro
+  "Turns a SQL string like super_admin into :super-admin
    so that we can use the role and subscription hierarchies."
   [sql-str]
   (some-> sql-str
@@ -100,19 +96,14 @@
       :member))
 
 (defn- current-subscription-tier
-  "Current subscription tier from DB, falling back to session, then :tier0-guest."
+  "Current subscription tier from DB, falling back to session, then :community."
   [session]
   (or (try
         (when-let [org-id (:organization-id session)]
           (sql->kw (sql-primitive (call-sql "get_org_subscription_tier" org-id))))
         (catch Exception _ nil))
       (some-> session :subscription-tier sql->kw)
-      :tier0-guest))
-
-(defn shell-tier?
-  "Returns true if the subscription tier is a single-user (shell) tier, i.e. tier1 or below."
-  [tier]
-  (not (isa? subscription-hierarchy tier :tier2-pro)))
+      :community))
 
 (defn redirect-handler
   "Sends a dead session (timed out or revoked) to log in again; only a live user who genuinely
@@ -176,7 +167,7 @@
                                               (= org-membership-status "accepted")))
                 :member              (isa? role-hierarchy user-role :member)
                 ;; super-admins / account-managers have access to all tiers
-                (:tier3-enterprise :tier2-pro :tier1-basic-paid :tier1-free-registered)
+                (:community :small-utility :mid-range-utility :enterprise)
                 (or super-admin?
                     account-manager?
                     (isa? subscription-hierarchy @subscription-tier one-auth-type))
@@ -234,10 +225,10 @@
       (route-authenticator {:session {:user-id 999 :user-role "member" :created-at now :last-active now}} :member)))
   ;=> true
 
-  ;; a plain member does not satisfy :tier2-pro (guards authorized?'s trailing `true` default).
+  ;; a plain member does not satisfy :small-utility (guards authorized?'s trailing `true` default).
   (with-redefs [call-sql (fn [& _] [{:get_user_session_invalidated_at 0}])]
     (let [now (System/currentTimeMillis)]
-      (route-authenticator {:session {:user-id 1 :user-role "member" :created-at now :last-active now}} :tier2-pro)))
+      (route-authenticator {:session {:user-id 1 :user-role "member" :created-at now :last-active now}} :small-utility)))
   ;=> false
 
   ;; a timed-out session still reaches a token-only route (logout/login stay usable),
