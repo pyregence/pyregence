@@ -32,6 +32,7 @@
    [pyregence.components.popups                                               :refer [fire-popup]]
    [pyregence.components.svg-icons                                            :as svg]
    [pyregence.config                                                          :as c]
+   [pyregence.psps-zonal                                                      :as psps-zonal]
    [pyregence.state                                                           :as !]
    [pyregence.styles                                                          :as $]
    [pyregence.utils.async-utils                                               :as u-async]
@@ -164,13 +165,7 @@
   "Returns the name of the CSS style for a PSPS layer."
   []
   (when (= @!/*forecast :psps-zonal)
-    (str "poly-"
-         (name (get-in @!/*params [:psps-zonal :model]))
-         "-"
-         (name (get-in @!/*params [:psps-zonal :quantity]))
-         "-"
-         (name (get-in @!/*params [:psps-zonal :statistic]))
-         "-css")))
+    (psps-zonal/style (:psps-zonal @!/*params))))
 
 (defn- fire-weather-metric-model?
   "Is a metric weather model currently selected on the Weather tab?"
@@ -227,11 +222,7 @@
   "Returns the name of the point info column for a PSPS layer."
   []
   (when (= @!/*forecast :psps-zonal)
-    (str (name (get-in @!/*params [:psps-zonal :model]))
-         "_"
-         (name (get-in @!/*params [:psps-zonal :quantity]))
-         "_"
-         (name (get-in @!/*params [:psps-zonal :statistic])))))
+    (psps-zonal/column-name (:psps-zonal @!/*params))))
 
 (defn- utc-time->opt-label
   [utc-time]
@@ -775,8 +766,7 @@
                                     bbox
                                     (if single? 1 50000)
                                     geoserver-key
-                                    (when (= @!/*forecast :psps-zonal)
-                                      c/all-psps-columns))
+                                    (get-psps-column-name))
                   :loading-atom !/point-info-loading?
                   :basic-auth   basic-auth)))))
 
